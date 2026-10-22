@@ -8,7 +8,7 @@ sonar-tools is a Python CLI application suite for SonarQube administration. It p
 
 ## Build & Development
 
-**Build system:** Poetry (Python 3.9+)
+**Build system:** Poetry (Python 3.10+)
 
 ```bash
 # Install dependencies
@@ -45,7 +45,7 @@ Tests require running SonarQube instances with pre-provisioned test data. Test g
 - Line length: 150 characters
 - Ruff configured with `select = ["ALL"]` and specific ignores (see pyproject.toml)
 - Double quotes for strings
-- Target Python version: 3.9
+- Target Python version: 3.10
 
 ## Architecture
 
