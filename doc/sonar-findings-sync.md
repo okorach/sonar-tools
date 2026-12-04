@@ -116,7 +116,28 @@ In the target, the synchronization algorithm with only select findings to sync i
 - All changes and comments were performed with the account that is used for the sync (it is strongly recommended to use a specific service account with `sonar-findings-sync`)
 
 Once the set of source and target findings is determined, the sync matching algorithm is applied, between the source and target set.
-Note that there is a separate source and target set for issues and hotspots, because it cannot be that an issue matches a hotspot and vice versa.
+Note that there is a separate source and target set for issues and hotspots. An issue is never matched with a hotspot,
+and a hotspot is only matched with an issue when hotspots are deprecated on the target, see [Hotspots synchronized with issues](#hotspot-to-issue)
+
+## <a name="hotspot-to-issue"></a>Hotspots synchronized with issues
+
+Hotspots are deprecated on SonarQube Server 2026.5 and higher, and on SonarQube Cloud: former hotspots are issues there.
+When such a platform is the target of a unidirectional sync, a source hotspot with no matching target hotspot is searched among the target issues,
+with the same algorithm as the [Sonar Migration Tool](https://github.com/SonarSource/sonar-migration-tool):
+- The corresponding issue has the same rule, file and line, and is not closed
+- If there is more than one such issue, or if the issue has changes more recent than the hotspot, the hotspot is not synchronized
+
+The hotspot review is applied to the issue as follows. Hotspot comments are copied to the issue.
+
+| Hotspot review | Target issue |
+|---|---|
+| Safe | False positive |
+| Fixed | Accepted |
+| Acknowledged | Status not changed |
+| To review | Open (the issue is re-opened if the hotspot was reset to review after the last change of the issue) |
+
+This requires the `Administer Issues` permission on the target project.
+The number of hotspots synchronized with issues is logged at the end of the synchronization.
 
 
 ## Matching algorithm
@@ -181,7 +202,7 @@ When an issue is synchronized, a special comment is added on the target issue wi
 
 The tool sends to standard output a JSON file with, for each issue on the target branch or project:
 - If the issue was synchonized
-- If synchronized, the reference of the source and target issue
+- If synchronized, the reference of the source and target issue, and the type of synchronization in the `syncType` field: `issueToIssue`, `hotspotToHotspot` or `hotspotToIssue` (not set for dependency risks)
 - If not synchronized, the reason for that. The reasons can be:
   - No match was found for the source issue on the target (target project or target branch)
   - A match was found but the target issue already has a manual changelog
