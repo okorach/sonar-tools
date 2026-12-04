@@ -1,5 +1,7 @@
 # Next version
 
+* `sonar-loc`, `sonar-measures-export` and `sonar-projects --export`: Add `--lastAnalysisDays` option to only process projects analyzed in the last given number of days (#2484)
+* `sonar-findings-export` and `sonar-findings-sync`: Add `--lastChangeDays` option to only process issues and hotspots modified in the last given number of days (#2484)
 * Fix the Sonar update center data being ignored on Windows, in favor of hardcoded versions
 * `sonar-audit`: Fix crash when the latest patch of the server version is unknown, for instance when the update center is unreachable
 * `sonar-audit`: Take into account that several SonarQube Server LTA versions are active in parallel, they are no longer reported as below LTA

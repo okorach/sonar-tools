@@ -14,6 +14,7 @@ Basic Usage: `sonar-findings-export [--format csv|json|sarif] [--sarifNoCustomPr
 - `--types <typeList>`: Only export findings with given type, comma separated among BUG,VULNERABILITY,CODE_SMELL,SECURITY_HOTSPOT,DEPENDENCY_RISK. `DEPENDENCY_RISK` is exclusive of all other type values and exports SCA dependency risks (requires the SonarQube Advanced Security add-on, available on SonarQube Server 2025.4+ Enterprise/Data Center editions and on SonarQube Cloud)
 - `--createdAfter <YYYY-MM-DD>`: Only export findings created after a given date
 - `--createdBefore <YYYY-MM-DD>`: Only export findings created before a given date
+- `--lastChangeDays <days>`: Only export issues and hotspots last modified in the given number of days. Not supported with `DEPENDENCY_RISK`
 - `--tags <tagList>`: Comma separated list of tags corresponding to issues
 - `--languages <languageList>`: Comma separated list of languages from whom findings should be exported
 - `--useFindings`: Use SonarQube Server `api/projects/export_findings` whenever possible, No effect with SonarQube Cloud

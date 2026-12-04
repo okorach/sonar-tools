@@ -67,11 +67,19 @@ def __parse_args(desc: str) -> object:
         required=False,
         help="""key of the target project when synchronizing 2 projects or 2 branches on a same platform""",
     )
-    parser.add_argument(
+    since_group = parser.add_mutually_exclusive_group()
+    since_group.add_argument(
         "--sinceDate",
         required=False,
         default=None,
         help="If specified, only sync issues that had a change since the given date (YYYY-MM-DD format)",
+    )
+    since_group.add_argument(
+        f"--{options.LAST_CHANGE_DAYS}",
+        required=False,
+        type=int,
+        default=None,
+        help="If specified, only sync issues that had a change in the last given number of days",
     )
     options.add_thread_arg(parser, "issue sync")
     # parser.add_argument('--noassign', required=False, default=False, action='store_true',
@@ -112,7 +120,9 @@ def __dump_report(report: dict[str, Any], file: Optional[str]) -> None:
 
 
 def __since_date(**kwargs) -> Optional[datetime.datetime]:
-    """Returns the CLI since date if present None otherwise"""
+    """Returns the CLI since date, or the date corresponding to the CLI number of days, None if neither is present"""
+    if kwargs.get(options.LAST_CHANGE_DAYS) is not None:
+        return sutil.days_ago(kwargs[options.LAST_CHANGE_DAYS])
     since = None
     if kwargs["sinceDate"] is not None:
         try:

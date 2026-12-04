@@ -15,7 +15,7 @@ When the source or target is a Community Edition/Build then only the main branch
 
 ## Usage
 
-`sonar-findings-sync -k <projectKeyPattern> [-b <sourceBranch>] [-B <targetBranch>] [-K <targetProjectKey>] [-B <targetBranch>] [-U <targetUrl> [-T <targetToken>] [-f <file>] [--nolink] [--since <YYYY-MM-DD>] [--tag <tag>] [--bidirectional]`
+`sonar-findings-sync -k <projectKeyPattern> [-b <sourceBranch>] [-B <targetBranch>] [-K <targetProjectKey>] [-B <targetBranch>] [-U <targetUrl> [-T <targetToken>] [-f <file>] [--nolink] [--sinceDate <YYYY-MM-DD> | --lastChangeDays <days>] [--tag <tag>] [--bidirectional]`
 
 - `-k <projectKeyPattern>`: Project key regexp pattern of the source projects to sync. If the pattern selects more than 1 project then the `-K` option shall not be speciified and the sync happens 1-to-1 for all project keys matching the pattern in the source platform. A same project key must exist on the target.
 - `-K <projectKey>`: Optional. Key of the target project. If not specified, the same project key as the source is assumed
@@ -25,7 +25,8 @@ When the source or target is a Community Edition/Build then only the main branch
 - `-U <targetUrl>`: Optional. URL of the target SonarQube Server or SonarQube Cloud, when synchronizing between 2 different instances. If not specified, the same URL as the source is assumed.
 - `-T <targetToken>`: Optional. Token if the synchronization service account on the target SonarQube Server or Cloud, when sync'ing between 2 instances. If not specified, the same token as the source is assumed.
 - `-O <targetOrganization>`: Optional. If target project is on SonarQube Cloud, and if organization is different than the source project or if the source project is not on SonarQube Cloud. If not specified, the same organization as the source is assumed.
-- `--since <YYYY-MM-DD>`: Only sync issues modified since a give date in the source project/branch. This generally allows to significantly reduce the number of issues involved in the sync, and therefore to significantly accelerate the sync process
+- `--sinceDate <YYYY-MM-DD>`: Only sync issues modified since a give date in the source project/branch. This generally allows to significantly reduce the number of issues involved in the sync, and therefore to significantly accelerate the sync process
+- `--lastChangeDays <days>`: Same as `--sinceDate`, with the date defined as a number of days before now. Exclusive of `--sinceDate`
 - `-f <file>`: Sends a summary report of synchronization to `<file>`, `stdout` is the default. The output format is JSON
 the target token.
 - `--nolink`: Do not add a HTTP link comment in the source and target findings (that point at each other)

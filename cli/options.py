@@ -111,6 +111,8 @@ DATE_BEFORE = "createdBefore"
 DATES_WITHOUT_TIME_SHORT = "d"
 DATES_WITHOUT_TIME = "datesWithoutTime"
 ANALYZED_AFTER = "analyzedAfter"
+LAST_ANALYSIS_DAYS = "lastAnalysisDays"
+LAST_CHANGE_DAYS = "lastChangeDays"
 
 LOGFILE_SHORT = "l"
 LOGFILE = "logfile"
@@ -234,12 +236,18 @@ def parse_and_check(parser: ArgumentParser, logger_name: Optional[str] = None, v
         raise ArgumentsError(f"Organization (-{ORG_TARGET_SHORT}) option is mandatory for SonarQube Cloud")
     if verify_token:
         sutil.check_token(args.token, sutil.is_sonarcloud_url(kwargs[URL]))
+    for opt in (LAST_ANALYSIS_DAYS, LAST_CHANGE_DAYS):
+        if kwargs.get(opt) is not None and kwargs[opt] < 1:
+            raise ArgumentsError(f"CLI argument --{opt} value must be a strictly positive number of days")
     if ANALYZED_AFTER in kwargs and kwargs[ANALYZED_AFTER] is not None:
         kwargs[ANALYZED_AFTER] = sutil.parse_timestamp(kwargs[ANALYZED_AFTER])
         if kwargs[ANALYZED_AFTER] is None:
             raise ArgumentsError(
                 f"CLI argument --{ANALYZED_AFTER} value is not in the expected 'YYYY-MM-DD', 'YYYY-MM-DDTHH:mm:ss' or 'YYYY-MM-DDTHH:mm:ss+HH:MM' format"
             )
+    if kwargs.get(LAST_ANALYSIS_DAYS) is not None:
+        # Both options are exclusive of each other, a number of days is just another way to define the date
+        kwargs[ANALYZED_AFTER] = sutil.days_ago(kwargs[LAST_ANALYSIS_DAYS])
     return args
 
 
@@ -283,14 +291,21 @@ def add_url_arg(parser: ArgumentParser) -> ArgumentParser:
 
 
 def add_analyzed_after_arg(parser: ArgumentParser) -> ArgumentParser:
-    """Adds the option to filter components analyzed after a given date"""
-    return add_optional_arg(
-        parser,
+    """Adds the options to filter components analyzed after a given date, or in the last given number of days"""
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument(
         f"--{ANALYZED_AFTER}",
         default=None,
         help="Will only select projects whose last analysis (of any branch or pull request) is equal or after the given date or datetime "
         "(YYYY-MM-DD, YYYY-MM-DDTHH:mm:ss or YYYY-MM-DDTHH:mm:ss+HH:MM). Without timezone, local time is assumed",
     )
+    group.add_argument(
+        f"--{LAST_ANALYSIS_DAYS}",
+        type=int,
+        default=None,
+        help="Will only select projects whose last analysis (of any branch or pull request) is in the last given number of days",
+    )
+    return parser
 
 
 def add_import_export_arg(parser: ArgumentParser, topic: str, import_opt: bool = True, export_opt: bool = True) -> ArgumentParser:
