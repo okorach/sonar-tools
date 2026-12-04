@@ -29,7 +29,7 @@ import concurrent.futures
 import csv
 import os
 import traceback
-from typing import TYPE_CHECKING, TextIO, Union
+from typing import TYPE_CHECKING, Optional, TextIO, Union
 
 import sonar.logging as log
 import sonar.util.common_helper as chelp
@@ -48,6 +48,7 @@ from sonar.util import issue_defs as idefs
 
 if TYPE_CHECKING:
     from argparse import Namespace
+    from datetime import datetime
 
     from sonar.app_branches import ApplicationBranch
     from sonar.branches import Branch
@@ -132,6 +133,13 @@ def parse_args(desc: str) -> Namespace:
         f"--{options.DATE_BEFORE}",
         required=False,
         help="findings created on or before a given date (YYYY-MM-DD)",
+    )
+    parser.add_argument(
+        f"--{options.LAST_CHANGE_DAYS}",
+        required=False,
+        type=int,
+        default=None,
+        help="Only export issues and hotspots last modified in the given number of days",
     )
     parser.add_argument(
         f"--{options.RESOLUTIONS}",
@@ -259,6 +267,8 @@ def __verify_inputs(params: types.ApiParams) -> bool:
             errcode,
             f"--{options.TYPES} {idefs.TYPE_DEPENDENCY_RISK} cannot be combined with other type values",
         )
+    if idefs.TYPE_DEPENDENCY_RISK in types_list and params.get(options.LAST_CHANGE_DAYS) is not None:
+        chelp.clear_cache_and_exit(errcode, f"--{options.LAST_CHANGE_DAYS} is not supported with --{options.TYPES} {idefs.TYPE_DEPENDENCY_RISK}")
     if len(params[options.CSV_SEPARATOR]) > 1:
         chelp.clear_cache_and_exit(errcode, f"CSV separator must be a single character, {params[options.CSV_SEPARATOR]} is not legit")
 
@@ -319,6 +329,13 @@ def get_component_findings(component: ConcernedObject, search_findings: bool, pa
     return findings_list
 
 
+def filter_by_last_change(findings_list: dict[str, Finding], changed_after: Optional[datetime]) -> dict[str, Finding]:
+    """Returns the findings last modified at or after the given date, or all of them if no date is given"""
+    if changed_after is None:
+        return findings_list
+    return {k: f for k, f in findings_list.items() if f.modification_date and f.modification_date >= changed_after}
+
+
 def store_findings(components_list: list[object], endpoint: platform.Platform, params: ConfigSettings) -> int:
     """Export all findings of a given project list
 
@@ -335,6 +352,7 @@ def store_findings(components_list: list[object], endpoint: platform.Platform, p
         Rule.search(endpoint=endpoint, languages="c,cpp,objc")
     __write_header(file, endpoint=endpoint, **local_params)
     total_findings = 0
+    changed_after = sutil.days_ago(params[options.LAST_CHANGE_DAYS]) if params.get(options.LAST_CHANGE_DAYS) else None
     with concurrent.futures.ThreadPoolExecutor(max_workers=params.get(options.NBR_THREADS, 4), thread_name_prefix="FindingSearch") as executor:
         futures, futures_map = [], {}
         for comp in components_list:
@@ -344,7 +362,7 @@ def store_findings(components_list: list[object], endpoint: platform.Platform, p
         for future in concurrent.futures.as_completed(futures):
             comp = futures_map[future]
             try:
-                found_findings = future.result(timeout=60)
+                found_findings = filter_by_last_change(future.result(timeout=60), changed_after)
                 if len(found_findings) == 0:
                     continue
                 __write_findings(found_findings, file, total_findings == 0, **local_params)

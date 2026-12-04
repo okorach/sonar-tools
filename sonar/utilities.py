@@ -143,6 +143,11 @@ def parse_timestamp(string: Optional[str]) -> Union[datetime.datetime, None]:
     return None
 
 
+def days_ago(days: int) -> datetime.datetime:
+    """:return: the timezone aware datetime that was the given number of days before now"""
+    return datetime.datetime.now().astimezone() - datetime.timedelta(days=days)
+
+
 def date_to_string(date: Optional[datetime.datetime], with_time: bool = True) -> Union[str, datetime.datetime]:
     """Converts a date to a string"""
     if not date:
