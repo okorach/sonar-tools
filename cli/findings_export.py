@@ -352,8 +352,7 @@ def store_findings(components_list: list[object], endpoint: platform.Platform, p
         Rule.search(endpoint=endpoint, languages="c,cpp,objc")
     __write_header(file, endpoint=endpoint, **local_params)
     total_findings = 0
-    days = params.get(options.LAST_CHANGE_DAYS)
-    changed_after = None if days is None else sutil.days_ago(days)
+    changed_after = sutil.days_ago(params[options.LAST_CHANGE_DAYS]) if params.get(options.LAST_CHANGE_DAYS) else None
     with concurrent.futures.ThreadPoolExecutor(max_workers=params.get(options.NBR_THREADS, 4), thread_name_prefix="FindingSearch") as executor:
         futures, futures_map = [], {}
         for comp in components_list:
