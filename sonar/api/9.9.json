@@ -241,7 +241,11 @@
             "api": "api/issues/search",
             "params": [
                 "issues",
-                "additionalFields"
+                "additionalFields",
+                "componentKeys",
+                "components",
+                "branch",
+                "pullRequest"
             ],
             "return_field": "issues"
         },

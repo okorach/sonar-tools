@@ -85,7 +85,7 @@ def attributed_comment(comment: dict[str, Any]) -> str:
     user, since the source and target platforms may have completely different user bases.
     """
     original_date = comment["date"].strftime("%Y-%m-%d %H:%M:%S") if comment.get("date") else ""
-    original_user = comment.get("user", "")
+    original_user = comment.get("user") or "Unknown user"
     return f"{original_user} on {original_date}: {comment['value']}"
 
 

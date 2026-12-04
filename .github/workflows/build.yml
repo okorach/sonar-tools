@@ -42,6 +42,7 @@ jobs:
           poetry run coverage run --branch --source=. \
             -m pytest test/unit/test_dependency_risks.py test/unit/test_utilities.py \
                       test/unit/test_logging.py test/unit/test_sif.py test/unit/test_update_center.py \
+                      test/unit/test_findings_refresh.py \
             --junit-xml=build/xunit-results.xml
           poetry run coverage xml -o build/coverage.xml
         continue-on-error: true

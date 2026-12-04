@@ -99,7 +99,10 @@
             "api": "api/issues/search",
             "params": [
                 "issues",
-                "additionalFields"
+                "additionalFields",
+                "componentKeys",
+                "branch",
+                "pullRequest"
             ],
             "return_field": "issues"
         },
