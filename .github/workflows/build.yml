@@ -36,6 +36,12 @@ jobs:
         continue-on-error: false
         # Linting is done in the run_linters.sh script
       
+      - name: Run self-contained unit tests
+        # --noconftest: the shared conftest.py needs a SonarQube instance
+        run: |
+          mkdir -p build
+          poetry run coverage run --branch --source=.             -m pytest test/unit/test_findings_refresh.py --noconftest             --junit-xml=build/xunit-results-self-contained.xml
+          poetry run coverage xml -o build/coverage.xml
       - name: Run unit tests (offline / no SonarQube instance required)
         run: |
           mkdir -p build
