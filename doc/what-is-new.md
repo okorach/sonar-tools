@@ -1,5 +1,6 @@
 # Next version
 
+* The minimum Python version is now 3.10. `jsonschema` is capped below 5 and `termgraph` below 0.8
 * `sonar-findings-sync`: Fix issues of non main branches or pull requests failing to synchronize with an `IndexError`, and comments without author failing to be collected (#2486)
 * `sonar-loc`, `sonar-measures-export` and `sonar-projects --export`: Add `--analyzedAfter` option to only process projects whose last analysis (all branches and PRs) is equal or after a given date or datetime, for incremental extractions (#2472)
 * `sonar-housekeeper` and `sonar-audit`: Fix projects wrongly considered as stale (and eligible for deletion) when their most recent analysis is on a pull request (#2470)

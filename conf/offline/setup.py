@@ -87,5 +87,5 @@ setuptools.setup(
             "support-audit = cli.support:main",
         ]
     },
-    python_requires=">=3.8",
+    python_requires=">=3.10",
 )

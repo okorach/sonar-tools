@@ -16,7 +16,7 @@ license-files = ["LICEN[CS]E*"]
 keywords = ["sonarqube", "sonar", "tools", "administration", "automation"]
 
 readme = "README.md"
-requires-python = ">= 3.9"
+requires-python = ">= 3.10"
 dependencies = [
     "argparse",
     "datetime",
@@ -24,8 +24,8 @@ dependencies = [
     "requests (>=2.32)",
     "jprops (>=2.0.2)",
 "PyYAML (>=6.0.2)",
-    "jsonschema (>=4.25.1)",
-    "termgraph (>=0.7.5)",
+    "jsonschema (>=4.25.1,<5)",
+    "termgraph (>=0.7.5,<0.8)",
 ]
 
 classifiers = [
@@ -35,8 +35,6 @@ classifiers = [
   "Topic :: Software Development :: Quality Assurance",
   # Specify the Python versions you support here.
   "Programming Language :: Python :: 3",
-  "Programming Language :: Python :: 3.8",
-  "Programming Language :: Python :: 3.9",
   "Programming Language :: Python :: 3.10",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
@@ -102,7 +100,7 @@ sphinx-rtd-theme = ">=2.0.0"
 
 # Set the maximum line length to 150.
 line-length = 150
-target-version = "py39"
+target-version = "py310"
 indent-width = 4
 [tool.ruff.format]
 # Like Black, use double quotes for strings.
@@ -200,7 +198,7 @@ keep-runtime-typing = true
 
 # Pylance / Pyright (Cursor): keep imports resolvable like `poetry run` / editable install.
 [tool.pyright]
-pythonVersion = "3.9"
+pythonVersion = "3.10"
 extraPaths = ["."]
 # `requests` and similar libs are often resolved via stubs; this diagnostic is noisy (Pylance #77, Pyright #4757).
 reportMissingModuleSource = false

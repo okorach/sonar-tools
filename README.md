@@ -44,7 +44,7 @@ deletes tokens created since more than a certain number of days
 - [Release process](https://github.com/okorach/sonar-tools/blob/master/doc/release-process.md) (for maintainers)
 
 # Requirements and Installation
-- `sonar-tools` requires python 3.9 or higher
+- `sonar-tools` requires python 3.10 or higher
 - Installation is based on [pip](https://pypi.org/project/pip/).
 
 ## Online installation.
