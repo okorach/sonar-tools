@@ -422,6 +422,9 @@ class Finding(SqObject):
         if self.key == another_finding.key:
             log.debug("%s and %s are the same issue, they have the same key %s", str(self), str(another_finding), self.key)
             return True
+        # Check the rule first to avoid useless (and costly) refreshes of findings that can't match anyway
+        if self.rule and another_finding.rule and self.rule != another_finding.rule:
+            return False
         prelim_check = True
         if self.hash is None:
             self.refresh()

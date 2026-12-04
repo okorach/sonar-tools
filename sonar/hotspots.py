@@ -372,8 +372,8 @@ class Hotspot(findings.Finding):
                     "date": util.to_datetime(cmt["createdAt"]),
                     "event": "comment",
                     "value": cmt["markdown"],
-                    "user": cmt["login"],
-                    "userName": cmt["login"],
+                    "user": cmt.get("login", ""),
+                    "userName": cmt.get("login", ""),
                     "commentKey": cmt["key"],
                 }
         if after is not None:

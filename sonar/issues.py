@@ -438,8 +438,17 @@ class Issue(findings.Finding):
 
         :return: the Issue itself
         """
-        api, _, params, ret = self.endpoint.api.get_details(self, Oper.GET, issues=self.key, additionalFields="_all")
-        self.reload(json.loads(self.get(api, params=params).text)[ret][0])
+        search_params = {"issues": self.key, "additionalFields": "_all"}
+        # Issues of non main branches or pull requests are not necessarily found when searching by key only
+        branch_info = {"pullRequest": self.pull_request} if self.pull_request else {"branch": self.branch}
+        if self.endpoint.edition() != c.CE and any(branch_info.values()):
+            search_params |= {component_search_field(self.endpoint): self.projectKey} | branch_info
+        api, _, params, ret = self.endpoint.api.get_details(self, Oper.GET, **search_params)
+        if not (found := json.loads(self.get(api, params=params).text)[ret]):
+            log.warning("%s: Not found when refreshing, keeping the data already collected", str(self))
+            return self
+        # Keep the current branch or pull request if the API does not return it
+        self.reload({k: v for k, v in branch_info.items() if v} | found[0])
         return self
 
     def reload(self, data: ApiPayload, from_export: bool = False) -> Issue:
@@ -508,8 +517,8 @@ class Issue(findings.Finding):
                     "date": util.to_datetime(cmt["createdAt"]),
                     "event": "comment",
                     "value": cmt["markdown"],
-                    "user": cmt["login"],
-                    "userName": cmt["login"],
+                    "user": cmt.get("login", ""),
+                    "userName": cmt.get("login", ""),
                     "commentKey": cmt["key"],
                 }
         if after is not None:
