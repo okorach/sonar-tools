@@ -773,11 +773,14 @@ class Platform(object):
         if self.is_sonarcloud():
             return []
         sq_vers, v = self.version(), None
-        if sq_vers < update_center.get_lta()[:2]:
+        # Several LTA versions may be active in parallel
+        active_lta = next((lta for lta in update_center.get_ltas() if lta[:2] == sq_vers[:2]), None)
+        if active_lta:
+            if sq_vers < active_lta:
+                rule = get_rule(RuleId.LTA_PATCH_MISSING)
+                v = active_lta
+        elif sq_vers < update_center.get_lta()[:2]:
             rule = get_rule(RuleId.BELOW_LTA)
-            v = update_center.get_lta()
-        elif sq_vers < update_center.get_lta():
-            rule = get_rule(RuleId.LTA_PATCH_MISSING)
             v = update_center.get_lta()
         elif sq_vers[:2] > update_center.get_lta()[:2] and sq_vers < update_center.get_latest()[:2]:
             rule = get_rule(RuleId.BELOW_LATEST)
@@ -786,11 +789,13 @@ class Platform(object):
         if v:
             problems = [Problem(rule, self.external_url, sutil.version_to_string(sq_vers), sutil.version_to_string(v))]
 
+        # The latest patch is unknown if the update center is unreachable or does not list the version
         latest_patch = update_center.get_latest_patch(sq_vers[:2])
-        log.info("Current version is %s, latest patch is %s", sutil.version_to_string(sq_vers), sutil.version_to_string(latest_patch))
+        latest_patch_str = sutil.version_to_string(latest_patch) if latest_patch else "unknown"
+        log.info("Current version is %s, latest patch is %s", sutil.version_to_string(sq_vers), latest_patch_str)
         if latest_patch and sq_vers < latest_patch:
             rule = get_rule(RuleId.LATEST_PATCH_MISSING)
-            problems.append(Problem(rule, self.external_url, sutil.version_to_string(sq_vers), sutil.version_to_string(latest_patch)))
+            problems.append(Problem(rule, self.external_url, sutil.version_to_string(sq_vers), latest_patch_str))
         return problems
 
     def _audit_token_max_lifetime(self, audit_settings: ConfigSettings) -> list[Problem]:

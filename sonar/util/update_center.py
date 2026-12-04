@@ -22,6 +22,7 @@
 
 import datetime
 import os
+import re
 import tempfile
 from typing import Optional
 
@@ -33,8 +34,13 @@ import sonar.util.misc as util
 from sonar import version
 
 _UPDATE_CENTER_URL = "https://downloads.sonarsource.com/sonarqube/update/update-center-all-versions.properties"
-_HARDCODED_LTA = (2025, 1, 5)
-_HARDCODED_LATEST = (2025, 6, 1)
+_HARDCODED_LTAS = ((2025, 4, 12), (2026, 1, 9), (2026, 5, 6))
+_HARDCODED_LTA = _HARDCODED_LTAS[-1]
+_HARDCODED_LATEST = (2026, 5, 6)
+
+# Matches the properties describing a patch of a year based version, eg "2025.4.8.description"
+_PATCH_DESCRIPTION_KEY = re.compile(r"^(\d{4})\.(\d+)\.\d+\.description$")
+_LTA_DESCRIPTION = "Long-Term Active"
 
 _HARDCODED_LTA_STR = ".".join([str(i) for i in _HARDCODED_LTA])
 _HARDCODED_LATEST_STR = ".".join([str(i) for i in _HARDCODED_LATEST])
@@ -82,8 +88,29 @@ def get_release_date(version: tuple[int, ...]) -> Optional[datetime.date]:
 
 
 def get_lta() -> tuple[int, ...]:
-    """:returns: the current SonarQube LTA (ex-LTS) version"""
+    """:returns: the most recent SonarQube LTA (ex-LTS) version, see get_ltas() for all the active ones"""
     return tuple(int(s) for s in get_update_center_properties().get("ltaVersion", _HARDCODED_LTA_STR).split("."))
+
+
+def get_ltas() -> list[tuple[int, ...]]:
+    """Returns the SonarQube Server versions that are currently LTA, several of them being active in parallel.
+    When <YEAR>.1 is released, <YEAR-1>.1 and all <YEAR-2>.* are no longer LTA
+
+    :returns: the latest patch of each active LTA, oldest first
+    """
+    props = get_update_center_properties()
+    lines = {tuple(int(s) for s in v.split(".")[:2]) for v in props.get("ltaVersions", "").split(",") if v.strip()}
+    for key, description in props.items():
+        if (m := _PATCH_DESCRIPTION_KEY.match(key)) and description.startswith(_LTA_DESCRIPTION):
+            lines.add((int(m.group(1)), int(m.group(2))))
+    # A <YEAR>.1 is an LTA as soon as released, even before it gets its first LTA patch
+    releases = {v.strip() for v in props.get("sqs", "").split(",")}
+    lines |= {(int(v.split(".")[0]), 1) for v in releases if re.match(r"^\d{4}\.1$", v)}
+    if not (years := [year for year, minor in lines if minor == 1]):
+        return list(_HARDCODED_LTAS)
+    last_year = max(years)
+    active = sorted(line for line in lines if line[0] >= last_year - 1 and line != (last_year - 1, 1))
+    return [get_latest_patch(line) or (*line, 0) for line in active]
 
 
 def get_latest() -> tuple[int, ...]:
