@@ -83,7 +83,7 @@ requires = [
 packages = [{include = "sonar"}, {include = "cli"}]
 
 [tool.poetry.group.test.dependencies]
-pytest = ">=8.1.1"
+pytest = ">=9.0.3"
 coverage = ">=7.4.4"
 
 [tool.poetry.group.lint.dependencies]
