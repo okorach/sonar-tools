@@ -215,6 +215,7 @@ def main() -> None:
             syncer.MULTIPLE_MATCHES: "could not be synchronized because there were multiple matches",
             syncer.NO_MATCH: "could not be synchronized because no match was found in target",
             "nb_tgt_has_changelog": "were not synchronized because target finding has a more recent changelog",
+            syncer.FAILED: "could not be synchronized because applying the changes failed",
             "exception": "could not be synchronized because of unexpected exception",
         }
         for t in "issues", "hotspots", "dependency_risks":
@@ -222,6 +223,8 @@ def main() -> None:
             if counters.get(f"{t}_nb_to_sync", 0) > 0:
                 for key, desc in __COUNTER_MAP.items():
                     log.info("   %d %s %s", counters.get(f"{t}_{key}", 0), t, desc)
+        if f"hotspots_{syncer.HOTSPOT_TO_ISSUE_MATCH}" in counters:
+            log.info("%d hotspots synced with corresponding issues", counters[f"hotspots_{syncer.HOTSPOT_TO_ISSUE_MATCH}"])
 
     except TooManyFacetsError as e:
         chelp.clear_cache_and_exit("Can't sync findings: " + e.message)

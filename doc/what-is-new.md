@@ -1,5 +1,6 @@
 # Next version
 
+* `sonar-findings-sync`: When the target is SonarQube Server 2026.5 or higher, or SonarQube Cloud, where hotspots are deprecated, source hotspots with no matching target hotspot are synchronized with the corresponding target issue. The report has a new `syncType` field (#2491)
 * `sonar-loc`, `sonar-measures-export` and `sonar-projects --export`: Add `--lastAnalysisDays` option to only process projects analyzed in the last given number of days (#2484)
 * `sonar-findings-export` and `sonar-findings-sync`: Add `--lastChangeDays` option to only process issues and hotspots modified in the last given number of days (#2484)
 * Fix the Sonar update center data being ignored on Windows, in favor of hardcoded versions
