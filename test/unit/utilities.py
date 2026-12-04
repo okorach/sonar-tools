@@ -90,12 +90,28 @@ CE_OPTS = [f"-{opt.URL_SHORT}", CB, f"-{opt.TOKEN_SHORT}", creds.TARGET_TOKEN]
 SC_TOKEN = os.getenv("SONAR_TOKEN_SONARCLOUD")
 SC_URL = "https://sonarcloud.io"
 
-SQ = platform.Platform(url=creds.TARGET_PLATFORM, token=creds.TARGET_TOKEN, org=creds.ORGANIZATION)
-SC = platform.Platform(url=SC_URL, token=SC_TOKEN, org=creds.ORGANIZATION)
-TEST_SQ = platform.Platform(url=LATEST_TEST, token=os.getenv("SONAR_TOKEN_TEST_ADMIN_USER", ""))
+# Platforms are only connected on first use, so that tests not needing a SonarQube instance can run without one
+SQ: platform.Platform
+SC: platform.Platform
+TEST_SQ: platform.Platform
+
+_PLATFORMS = {
+    "SQ": lambda: platform.Platform(url=creds.TARGET_PLATFORM, token=creds.TARGET_TOKEN, org=creds.ORGANIZATION),
+    "SC": lambda: platform.Platform(url=SC_URL, token=SC_TOKEN, org=creds.ORGANIZATION),
+    "TEST_SQ": lambda: platform.Platform(url=LATEST_TEST, token=os.getenv("SONAR_TOKEN_TEST_ADMIN_USER", "")),
+}
+
+
+def __getattr__(name: str) -> platform.Platform:
+    """Connects to a test platform the first time it is used"""
+    if name not in _PLATFORMS:
+        raise AttributeError(f"module '{__name__}' has no attribute '{name}'")
+    globals()[name] = _PLATFORMS[name]()
+    return globals()[name]
+
 
 STD_OPTS = [f"-{opt.URL_SHORT}", creds.TARGET_PLATFORM, f"-{opt.TOKEN_SHORT}", creds.TARGET_TOKEN or ""]
-if SQ.is_sonarcloud():
+if util.is_sonarcloud_url(creds.TARGET_PLATFORM):
     STD_OPTS += [f"--{opt.ORG}", creds.ORGANIZATION]
 SQS_OPTS = " ".join(STD_OPTS)
 

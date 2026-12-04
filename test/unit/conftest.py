@@ -75,9 +75,10 @@ def create_test_object(a_class: type, key: str) -> any:
 def run_around_tests() -> Generator[None]:
     """Test preamble"""
     tutil.start_logging()
-    url = tutil.TEST_SQ.local_url
     yield
-    tutil.TEST_SQ.local_url = url
+    # Restore the URL that some tests change, without connecting to the platform if no test used it
+    if "TEST_SQ" in vars(tutil):
+        tutil.TEST_SQ.local_url = tutil.LATEST_TEST
 
 
 @pytest.fixture()

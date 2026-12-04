@@ -229,7 +229,7 @@ def audit_version(sif_obj: Union[Sif, AppNode], obj_name: str) -> list[Problem]:
     lta_str = next((k for k, v in _RELEASE_DATES.items() if st_time > v), None)
     current_lta = sutil.string_to_version(lta_str) if lta_str else (5, 9, 0)
     lta_str = sutil.version_to_string(current_lta[:2])
-    if sq_version >= current_lta:
+    if sq_version >= current_lta or any(lta[:2] == sq_version[:2] for lta in update_center.get_ltas()):
         log.info("%s: Version %s is correct wrt LTA (ex-LTS) %s", obj_name, sutil.version_to_string(sq_version), lta_str)
         return []
 

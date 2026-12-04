@@ -32,13 +32,14 @@ def test_get_upd_center_data():
 
 
 def test_lta():
-    """Test the LTA"""
-    now = datetime.datetime.now()
-    year, month = now.year, now.month
-    if month == 1:
-        year -= 1
-    lta = uc.get_lta()
-    assert lta[:2] == (year, 1)
+    """Test the LTAs, several of them being active in parallel"""
+    ltas = [lta[:2] for lta in uc.get_ltas()]
+    assert uc.get_lta()[:2] == ltas[-1]
+    last_year = max(year for year, minor in ltas if minor == 1)
+    assert all(year >= last_year - 1 for year, _ in ltas)
+    assert (last_year - 1, 1) not in ltas
+    if last_year == 2026:
+        assert ltas == [(2025, 4), (2026, 1), (2026, 5)]
 
 
 def test_latest():
