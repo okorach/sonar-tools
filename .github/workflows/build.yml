@@ -36,21 +36,22 @@ jobs:
         continue-on-error: false
         # Linting is done in the run_linters.sh script
       
-      - name: Run self-contained unit tests
-        # --noconftest: the shared conftest.py needs a SonarQube instance
+      - name: Run unit tests (offline / no SonarQube instance required)
+        # Only list tests that need neither a SonarQube instance nor the internet: a failure fails the build
         run: |
           mkdir -p build
           poetry run coverage run --branch --source=. \
-            -m pytest test/unit/test_findings_refresh.py --noconftest \
-            --junit-xml=build/xunit-results-self-contained.xml
-          poetry run coverage xml -o build/coverage.xml
-      - name: Run unit tests (offline / no SonarQube instance required)
-        run: |
-          mkdir -p build
-          poetry run coverage run --append --branch --source=. \
             -m pytest test/unit/test_dependency_risks.py test/unit/test_utilities.py \
-                      test/unit/test_logging.py test/unit/test_sif.py test/unit/test_update_center.py \
+                      test/unit/test_sif.py test/unit/test_findings_refresh.py \
+                      test/unit/test_logging.py::test_missing_log_filename \
             --junit-xml=build/xunit-results.xml
+          poetry run coverage xml -o build/coverage.xml
+      - name: Run update center tests (non blocking)
+        # These depend on the internet and on the SonarQube releases published at the time of the build
+        run: |
+          poetry run coverage run --append --branch --source=. \
+            -m pytest test/unit/test_update_center.py \
+            --junit-xml=build/xunit-results-update-center.xml
           poetry run coverage xml -o build/coverage.xml
         continue-on-error: true
       - name: Run linters
