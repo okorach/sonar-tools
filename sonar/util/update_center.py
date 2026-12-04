@@ -21,9 +21,8 @@
 """Update center utilities"""
 
 import datetime
-import os
+import io
 import re
-import tempfile
 from typing import Optional
 
 import jprops
@@ -59,12 +58,8 @@ def get_update_center_properties() -> Optional[dict[str, str]]:
         return _UPDATE_CENTER_PROPERTIES
     try:
         log.debug("Attempting to reach Sonar update center")
-        _, tmpfile = tempfile.mkstemp(prefix="sonar-tools", suffix=".txt", text=True)
-        with open(tmpfile, "w", encoding="utf-8") as fp:
-            print(requests.get(_UPDATE_CENTER_URL, headers={"user-agent": _SONAR_TOOLS_AGENT}, timeout=10).text, file=fp)
-        with open(tmpfile, encoding="utf-8") as fp:
-            _UPDATE_CENTER_PROPERTIES = jprops.load_properties(fp)
-        os.remove(tmpfile)
+        response = requests.get(_UPDATE_CENTER_URL, headers={"user-agent": _SONAR_TOOLS_AGENT}, timeout=10)
+        _UPDATE_CENTER_PROPERTIES = jprops.load_properties(io.StringIO(response.text))
     except OSError as e:
         log.warning("Sonar update center error %s, hardcoding LTA (ex-LTS) = %s, LATEST = %s", str(e), _HARDCODED_LTA_STR, _HARDCODED_LATEST_STR)
         _UPDATE_CENTER_PROPERTIES = {}

@@ -99,3 +99,10 @@ def test_audit_unknown_latest_patch(properties: dict[str, str], version: tuple[i
     with patch.object(uc, "_UPDATE_CENTER_PROPERTIES", properties):
         problems = Platform.audit_lta_latest(server)
     assert RuleId.LATEST_PATCH_MISSING not in [p.rule_id for p in problems]
+
+
+def test_get_update_center_properties() -> None:
+    """The properties downloaded from the update center are loaded, on all operating systems"""
+    response = MagicMock(text="ltaVersions=2026.1,2026.5\nltaVersion=2026.5.1\n")
+    with patch.object(uc, "_UPDATE_CENTER_PROPERTIES", None), patch.object(uc.requests, "get", return_value=response):
+        assert uc.get_update_center_properties() == {"ltaVersions": "2026.1,2026.5", "ltaVersion": "2026.5.1"}

@@ -1,5 +1,6 @@
 # Next version
 
+* Fix the Sonar update center data being ignored on Windows, in favor of hardcoded versions
 * `sonar-audit`: Fix crash when the latest patch of the server version is unknown, for instance when the update center is unreachable
 * `sonar-audit`: Take into account that several SonarQube Server LTA versions are active in parallel, they are no longer reported as below LTA
 * The minimum Python version is now 3.10. `jsonschema` is capped below 5 and `termgraph` below 0.8
