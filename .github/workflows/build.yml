@@ -12,7 +12,7 @@ on:
   #  - cron: '17 0 * * 4'
 jobs:
   scan:
-    runs-on: ubuntu-24.04  # Python 3.9 is not available on ubuntu-26.04
+    runs-on: ubuntu-latest
     #strategy:
     #  matrix:
     #    python-version: [2.7, 3.5, 3.6, 3.7, 3.8]
