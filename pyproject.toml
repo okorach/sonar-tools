@@ -88,7 +88,7 @@ coverage = ">=7.4.4"
 
 [tool.poetry.group.lint.dependencies]
 ruff = ">=0.5.2"
-pylint = ">=3.1.0"
+pylint = ">=4.0.9"
 flake8 = ">=7.0.0"
 
 [tool.poetry.group.docs.dependencies]
