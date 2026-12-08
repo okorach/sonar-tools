@@ -216,12 +216,16 @@ def main() -> None:
             syncer.NO_MATCH: "could not be synchronized because no match was found in target",
             "nb_tgt_has_changelog": "were not synchronized because target finding has a more recent changelog",
             syncer.FAILED: "could not be synchronized because applying the changes failed",
+            syncer.NO_CHANGE: "were already up to date in target",
             "exception": "could not be synchronized because of unexpected exception",
         }
+        __OPTIONAL_COUNTERS = (syncer.FAILED, syncer.NO_CHANGE)
         for t in "issues", "hotspots", "dependency_risks":
             log.info("%d %s needed to be synchronized", counters.get(f"{t}_nb_to_sync", 0), t)
             if counters.get(f"{t}_nb_to_sync", 0) > 0:
                 for key, desc in __COUNTER_MAP.items():
+                    if key in __OPTIONAL_COUNTERS and counters.get(f"{t}_{key}", 0) == 0:
+                        continue
                     log.info("   %d %s %s", counters.get(f"{t}_{key}", 0), t, desc)
         if f"hotspots_{syncer.HOTSPOT_TO_ISSUE_MATCH}" in counters:
             log.info("%d hotspots synced with corresponding issues", counters[f"hotspots_{syncer.HOTSPOT_TO_ISSUE_MATCH}"])

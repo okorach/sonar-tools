@@ -44,14 +44,14 @@ _IDS = itertools.count()
 
 
 @pytest.fixture(autouse=True)
-def _fake_platform() -> Generator[None]:
+def _fake_platform() -> Generator[None, None, None]:
     """Avoids all lookups on the fake platforms"""
     with patch.object(Project, "get_object"), patch("sonar.dependency_risks.sca_feature_enabled", return_value=False):
         yield
 
 
 @pytest.fixture
-def writes() -> Generator[dict[str, MagicMock]]:
+def writes() -> Generator[dict[str, MagicMock], None, None]:
     """Mocks all operations modifying target issues"""
     names = ("do_transition", "add_comment", "set_tags", "delete_comment")
     patchers = {name: patch.object(Issue, name, return_value=True) for name in names}
@@ -217,4 +217,44 @@ def test_hotspots_are_issues(version: tuple[int, int, int], cloud: bool, expecte
 
 def test_match_of_module_component(writes: dict[str, MagicMock]) -> None:
     """Module keys of hotspot components are ignored"""
-    assert hotspot_to_issue.search_issues(_hotspot(file="module:src/file.py"), [issue := _issue()]) == [issue]
+    assert hotspot_to_issue.IssueIndex([issue := _issue()]).search(_hotspot(file="module:src/file.py")) == [issue]
+
+
+def test_already_up_to_date(writes: dict[str, MagicMock]) -> None:
+    """A hotspot with nothing to apply is not counted as synchronized with an issue"""
+    report, counters = _sync([_hotspot("ACKNOWLEDGED")], [_issue()])
+    assert (counters["hotspots_nb_no_change"], counters["hotspots_nb_synced_to_issues"]) == (1, 0)
+    assert report[0]["syncMessage"] == "Target issue is already up to date"
+    writes["add_comment"].assert_not_called()
+    writes["set_tags"].assert_not_called()
+
+
+def test_failed_transition_restores_previous_state(writes: dict[str, MagicMock]) -> None:
+    """If the new state can't be set after re-opening, the previous state of the issue is restored"""
+    writes["do_transition"].side_effect = [True, False, True]
+    issue = _issue(changes=["2025-02-01T10:00:00+0000"], status="RESOLVED", resolution="WONTFIX")
+    _, counters = _sync([_hotspot("SAFE")], [issue])
+    assert counters["hotspots_nb_failed"] == 1
+    assert [call.args[0] for call in writes["do_transition"].call_args_list] == ["reopen", "falsepositive", "accept"]
+
+
+def test_issue_matched_by_a_single_hotspot(writes: dict[str, MagicMock]) -> None:
+    """An issue is only applied the review of one hotspot"""
+    report, counters = _sync([_hotspot(), _hotspot()], [_issue()])
+    assert (counters["hotspots_nb_synced_to_issues"], counters["hotspots_nb_multiple_matches"]) == (1, 1)
+    assert sorted(r["syncStatus"] for r in report) == ["synchronized", "unsynchronized"]
+
+
+@pytest.mark.parametrize(
+    ("component", "path"),
+    [
+        ("proj:src/a.py", "src/a.py"),
+        ("proj:mod:src/a.py", "src/a.py"),
+        ("proj:a:b.py", "a:b.py"),
+        ("proj:src/a:b.py", "src/a:b.py"),
+        ("a.py", "a.py"),
+    ],
+)
+def test_file_path(component: str, path: str) -> None:
+    """Project and module keys are stripped from component keys, not colons of file names"""
+    assert hotspot_to_issue._file_path(component) == path  # noqa: SLF001

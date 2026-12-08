@@ -25,6 +25,7 @@ The matching algorithm and the review status mapping are those of https://github
 
 from __future__ import annotations
 
+import threading
 from typing import TYPE_CHECKING, Optional
 
 import sonar.logging as log
@@ -48,25 +49,53 @@ def hotspots_are_issues(endpoint: Platform) -> bool:
 
 
 def _file_path(component: Optional[str]) -> str:
-    """Returns the file path of a component key, stripped from its project and module keys"""
-    path = component or ""
+    """Returns the file path of a component key, stripped from its project key and legacy module keys
+
+    Module keys are only stripped when what follows still looks like a path, so that a file name containing ':' is kept
+    """
+    prefix, sep, path = (component or "").partition(":")
+    if not sep:
+        return prefix
     while ":" in path:
         prefix, remainder = path.split(":", 1)
-        if "/" in prefix:
+        if "/" in prefix or "/" not in remainder:
             break
         path = remainder
     return path
 
 
-def search_issues(hotspot: Hotspot, issues: list[Issue]) -> list[Issue]:
-    """Returns the issues that correspond to a hotspot: same rule, same file and same line
-    The hotspot can only be synchronized when exactly one issue is returned
+class IssueIndex:
+    """Index of the open issues of a target, to find the issue corresponding to a hotspot (same rule, file and line)
+
+    It is thread safe: an issue can be claimed by a single hotspot
     """
-    path = _file_path(hotspot.component)
-    if not path or not hotspot.rule or not hotspot.line or hotspot.line <= 0:
-        log.debug("%s has no rule, file or line, it can't be matched with an issue", hotspot)
-        return []
-    return [i for i in issues if not i.is_closed() and i.rule == hotspot.rule and i.line == hotspot.line and _file_path(i.component) == path]
+
+    def __init__(self, issues: list[Issue]) -> None:
+        """Indexes the non closed issues by rule, line and file path"""
+        self._index: dict[tuple[str, int, str], list[Issue]] = {}
+        self._claimed: set[str] = set()
+        self._lock = threading.Lock()
+        for issue in issues:
+            if not issue.is_closed() and issue.rule and issue.line:
+                self._index.setdefault((issue.rule, issue.line, _file_path(issue.component)), []).append(issue)
+
+    def search(self, hotspot: Hotspot) -> list[Issue]:
+        """Returns the issues that correspond to a hotspot: same rule, same file and same line
+        The hotspot can only be synchronized when exactly one issue is returned
+        """
+        path = _file_path(hotspot.component)
+        if not path or not hotspot.rule or not hotspot.line or hotspot.line <= 0:
+            log.debug("%s has no rule, file or line, it can't be matched with an issue", hotspot)
+            return []
+        return self._index.get((hotspot.rule, hotspot.line, path), [])
+
+    def claim(self, issue: Issue) -> bool:
+        """Claims an issue for a hotspot, returns False if another hotspot already claimed it"""
+        with self._lock:
+            if issue.key in self._claimed:
+                return False
+            self._claimed.add(issue.key)
+            return True
 
 
 def is_modified_more_recently(issue: Issue, hotspot: Hotspot) -> bool:
@@ -112,8 +141,19 @@ def apply_review_state(hotspot: Hotspot, issue: Issue) -> Optional[bool]:
     log.info("Changing %s from %s to %s, as per review of %s", issue, current, wanted, hotspot)
     if current != _OPEN and not issue.reopen():
         return False
-    if wanted == _FALSE_POSITIVE:
+    if _set_state(issue, wanted):
+        return True
+    if current != _OPEN:
+        log.warning("Could not change %s to %s, restoring its previous state %s", issue, wanted, current)
+        if not _set_state(issue, current):
+            log.error("Could not restore the previous state of %s, it is left open", issue)
+    return False
+
+
+def _set_state(issue: Issue, state: str) -> bool:
+    """Sets the state of an open issue, returns whether it succeeded"""
+    if state == _FALSE_POSITIVE:
         return issue.mark_as_false_positive()
-    if wanted == _ACCEPTED:
+    if state == _ACCEPTED:
         return issue.accept()
     return True
