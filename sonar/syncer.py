@@ -24,11 +24,11 @@ from __future__ import annotations
 
 import concurrent.futures
 import traceback
-from typing import TYPE_CHECKING, Any, Union
+from typing import TYPE_CHECKING, Any, Optional, Union
 
 import sonar.logging as log
 import sonar.util.misc as util
-from sonar import exceptions, findings
+from sonar import exceptions, findings, hotspot_to_issue
 
 if TYPE_CHECKING:
     from sonar.branches import Branch
@@ -55,6 +55,10 @@ _URL = "FindingUrl"
 _SYNC_MSG = "syncMessage"
 _SYNC_MATCHES = "matches"
 _SYNC_STATUS = "syncStatus"
+_SYNC_TYPE = "syncType"
+
+_SYNC_TYPES = {"Issue": "issueToIssue", "Hotspot": "hotspotToHotspot"}
+_HOTSPOT_TO_ISSUE = "hotspotToIssue"
 
 SYNC_SINCE_DATE = "syncSinceDate"
 SYNC_THREADS = "threads"
@@ -64,6 +68,9 @@ MULTIPLE_MATCHES = "nb_multiple_matches"
 APPROX_MATCH = "nb_approx_match"
 MODIFIED_MATCH = "nb_tgt_has_changelog"
 NO_MATCH = "nb_no_match"
+FAILED = "nb_failed"
+NO_CHANGE = "nb_no_change"
+HOTSPOT_TO_ISSUE_MATCH = "nb_synced_to_issues"
 
 _SYNC_COMMENT_PREFIXES = (
     "Automatically synchronized from [this original",
@@ -110,6 +117,12 @@ def __issue_data(finding: findings.Finding, prefix: str) -> dict[str, str]:
     return {k: v for k, v in data.items() if v is not None}
 
 
+def __sync_type(finding: findings.Finding) -> dict[str, str]:
+    """Returns the type of synchronization of 2 findings of the same kind, for the sync report"""
+    sync_type = _SYNC_TYPES.get(util.class_name(finding))
+    return {_SYNC_TYPE: sync_type} if sync_type else {}
+
+
 def __process_exact_sibling(finding: findings.Finding, sibling: findings.Finding, settings: ConfigSettings) -> dict[str, str]:
     """Returns data about an exact finding match"""
     finding_type = util.class_name(finding).lower()
@@ -136,7 +149,7 @@ def __process_exact_sibling(finding: findings.Finding, sibling: findings.Finding
         msg = f"Source {finding_type} has no changelog more recent than target last changelog {last_target_change}"
     else:
         msg = f"Source {finding_type} has no changelog"
-    return __issue_data(finding, _SRC) | __issue_data(sibling, _TGT) | {_SYNC_STATUS: "synchronized", _SYNC_MSG: msg}
+    return __issue_data(finding, _SRC) | __issue_data(sibling, _TGT) | __sync_type(finding) | {_SYNC_STATUS: "synchronized", _SYNC_MSG: msg}
 
 
 def __process_no_match(finding: findings.Finding) -> dict[str, str]:
@@ -193,8 +206,57 @@ def __process_modified_siblings(finding: findings.Finding, siblings: list[findin
     )
 
 
-def __sync_one_finding(src_finding: findings.Finding, tgt_findings: list[findings.Finding], settings: ConfigSettings) -> tuple[int, dict[str, str]]:
-    """Syncs one finding"""
+def __apply_hotspot_to_issue(hotspot: findings.Finding, issue: findings.Finding, settings: ConfigSettings) -> tuple[str, dict[str, str]]:
+    """Applies the review state and comments of a hotspot to its corresponding issue"""
+    state_change = hotspot_to_issue.apply_review_state(hotspot, issue)
+    if state_change is False:
+        msg = "Source hotspot review could not be applied to target issue"
+        return FAILED, __issue_data(hotspot, _SRC) | __issue_data(issue, _TGT) | {_SYNC_STATUS: "unsynchronized", _SYNC_MSG: msg}
+    comments = hotspot.comments(after=issue.last_comment_date())
+    for key in sorted(comments.keys()):
+        issue.add_comment(attributed_comment(comments[key]))
+    count = len(comments) + int(state_change is True)
+    if count == 0:
+        report = __issue_data(hotspot, _SRC) | __issue_data(issue, _TGT)
+        return NO_CHANGE, report | {_SYNC_TYPE: _HOTSPOT_TO_ISSUE, _SYNC_STATUS: "synchronized", _SYNC_MSG: "Target issue is already up to date"}
+    if settings.get(SYNC_ADD_LINK, True):
+        __delete_sync_comments(issue)
+        issue.add_comment(f"Automatically synchronized from [this original hotspot]({hotspot.url()})")
+    if tag := settings.get(SYNC_TAG, ""):
+        issue.set_tags(sorted({*(issue.get_tags() or []), tag}))
+    report = __issue_data(hotspot, _SRC) | __issue_data(issue, _TGT)
+    report |= {_SYNC_TYPE: _HOTSPOT_TO_ISSUE, _SYNC_STATUS: "synchronized", _SYNC_MSG: f"Source hotspot applied to target issue ({count} changes)"}
+    return HOTSPOT_TO_ISSUE_MATCH, report
+
+
+def __sync_hotspot_with_issue(
+    hotspot: findings.Finding, tgt_issues: hotspot_to_issue.IssueIndex, settings: ConfigSettings
+) -> tuple[str, dict[str, str]]:
+    """Syncs a hotspot into the corresponding issue of the target, if there is exactly one"""
+    issues = tgt_issues.search(hotspot)
+    if len(issues) == 0:
+        return NO_MATCH, __process_no_match(hotspot)
+    if len(issues) > 1:
+        log.info("%s corresponds to %d issues, cannot automatically apply changelog", hotspot, len(issues))
+        report = {_SYNC_STATUS: "unsynchronized", _SYNC_MSG: "Multiple matching issues", _SYNC_MATCHES: __get_findings(issues)}
+        return MULTIPLE_MATCHES, __issue_data(hotspot, _SRC) | report
+    if not tgt_issues.claim(issues[0]):
+        log.info("%s corresponds to %s that already corresponds to another hotspot", hotspot, issues[0])
+        report = {_SYNC_STATUS: "unsynchronized", _SYNC_MSG: "Target issue already matches another hotspot", _SYNC_MATCHES: __get_findings(issues)}
+        return MULTIPLE_MATCHES, __issue_data(hotspot, _SRC) | report
+    if hotspot_to_issue.is_modified_more_recently(issues[0], hotspot):
+        report = {_SYNC_STATUS: "unsynchronized", _SYNC_MSG: "Target issue already has a changelog"}
+        return MODIFIED_MATCH, __issue_data(hotspot, _SRC) | __issue_data(issues[0], _TGT) | report
+    return __apply_hotspot_to_issue(hotspot, issues[0], settings)
+
+
+def __sync_one_finding(
+    src_finding: findings.Finding,
+    tgt_findings: list[findings.Finding],
+    settings: ConfigSettings,
+    tgt_issues: Optional[hotspot_to_issue.IssueIndex] = None,
+) -> tuple[str, dict[str, str]]:
+    """Syncs one finding. If tgt_issues is passed, a hotspot with no matching target hotspot is searched among these issues"""
     (exact_siblings, approx_siblings, modified_siblings) = src_finding.search_siblings(
         tgt_findings,
         ignore_component=settings[SYNC_IGNORE_COMPONENTS],
@@ -207,6 +269,8 @@ def __sync_one_finding(src_finding: findings.Finding, tgt_findings: list[finding
         code, report = APPROX_MATCH, __process_approx_siblings(src_finding, approx_siblings)
     elif modified_siblings:
         code, report = MODIFIED_MATCH, __process_modified_siblings(src_finding, modified_siblings)
+    elif tgt_issues is not None:
+        code, report = __sync_hotspot_with_issue(src_finding, tgt_issues, settings)
     else:
         code, report = NO_MATCH, __process_no_match(src_finding)
     log.debug("Syncing %s: result = %s", str(src_finding), code)
@@ -214,17 +278,25 @@ def __sync_one_finding(src_finding: findings.Finding, tgt_findings: list[finding
 
 
 def __sync_curated_list(
-    src_findings: list[findings.Finding], tgt_findings: list[findings.Finding], settings: ConfigSettings
+    src_findings: list[findings.Finding],
+    tgt_findings: list[findings.Finding],
+    settings: ConfigSettings,
+    tgt_issues: Optional[list[findings.Finding]] = None,
 ) -> tuple[list[dict[str, str]], dict[str, int]]:
     """Syncs 2 list of findings"""
     counters = dict.fromkeys((EXACT_MATCH, APPROX_MATCH, MODIFIED_MATCH, MULTIPLE_MATCHES, NO_MATCH, "timeout", "exception"), 0)
     counters["nb_to_sync"] = len(src_findings)
+    if tgt_issues is not None:
+        counters |= {HOTSPOT_TO_ISSUE_MATCH: 0, FAILED: 0, NO_CHANGE: 0}
+        issue_index = hotspot_to_issue.IssueIndex(tgt_issues)
+    else:
+        issue_index = None
     name = "finding" if len(src_findings) == 0 else util.class_name(src_findings[0]).lower()
     report = []
     log.debug("Curated list: %d %ss to sync, %d %ss in target", len(src_findings), name, len(tgt_findings), name)
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=settings.get(SYNC_THREADS, 8), thread_name_prefix="FindingSync") as executor:
-        futures = [executor.submit(__sync_one_finding, finding, tgt_findings, settings) for finding in src_findings]
+        futures = [executor.submit(__sync_one_finding, finding, tgt_findings, settings, issue_index) for finding in src_findings]
         for future in concurrent.futures.as_completed(futures):
             try:
                 match_type, result = future.result(timeout=60)  # Retrieve result or raise an exception
@@ -248,8 +320,13 @@ def sync_lists(
     src_object: object,
     tgt_object: object,
     sync_settings: ConfigSettings = None,
+    *,
+    tgt_issues: Optional[list[findings.Finding]] = None,
 ) -> tuple[list[dict[str, str]], dict[str, int]]:
-    """Syncs 2 list of findings and returns report and count of syncs"""
+    """Syncs 2 list of findings and returns report and count of syncs
+
+    :param tgt_issues: For hotspots, the target issues among which to search the hotspots with no matching target hotspot
+    """
     # Mass collect changelogs with multithreading, that will be needed later
 
     log.info("Removing closed issues from the source issues to sync")
@@ -266,21 +343,14 @@ def sync_lists(
     src_findings = [f for f in src_findings if f.has_changelog(after=min_date) or f.has_comments(after=min_date)]
     log.info("Removed %d issues from the sync, %d left to sync", total_findings - len(src_findings), len(src_findings))
 
-    interesting_src_findings = []
     counters = dict.fromkeys(("nb_to_sync", "nb_applies", "nb_approx_match", "nb_tgt_has_changelog", "nb_multiple_matches", "exception"), 0)
     log.info("source has %d finding candidates to sync, target has %d", len(src_findings), len(tgt_findings))
-    if len(src_findings) == 0 or len(tgt_findings) == 0:
+    if len(src_findings) == 0 or (len(tgt_findings) == 0 and not tgt_issues):
         log.info("source or target list of findings to sync empty, skipping...")
         return ([], counters)
 
     log.info("Removing issues with only changes from the sync service account from the source issues to sync")
-    syncer = sync_settings[SYNC_SERVICE_ACCOUNT]
-    for finding in src_findings:
-        modifiers = finding.modifiers().union(finding.commenters())
-        if len(modifiers) == 1 and next(iter(modifiers)) == syncer:
-            log.info("%s has only been changed by %s, so it will not be synchronized despite having a changelog", finding, syncer)
-            continue
-        interesting_src_findings.append(finding)
+    interesting_src_findings = __filter_service_account_only(src_findings, sync_settings[SYNC_SERVICE_ACCOUNT])
 
     log.info(
         "Found %d %ss with manual changes left to sync in %s",
@@ -289,7 +359,7 @@ def sync_lists(
         str(src_object),
     )
     sync_settings[SYNC_IGNORE_COMPONENTS] = src_object.project.key != tgt_object.project.key
-    return __sync_curated_list(interesting_src_findings, tgt_findings, sync_settings)
+    return __sync_curated_list(interesting_src_findings, tgt_findings, sync_settings, tgt_issues)
 
 
 # --- Bidirectional sync functions ---
@@ -458,6 +528,7 @@ def __sync_one_pair_bidirectional(finding_a: findings.Finding, finding_b: findin
             _SYNC_MSG: msg,
             "syncDirection": sync_direction,
         }
+        | __sync_type(finding_a)
     )
     return EXACT_MATCH, report
 
@@ -628,9 +699,10 @@ def sync_objects(
         str(tgt_object),
         "bidirectional" if sync_settings.get(SYNC_BIDIRECTIONAL) else "unidirectional",
     )
+    tgt_issues = list(tgt_object.get_issues().values())
     (report, issue_counters) = sync_func(
         list(src_object.get_issues().values()),
-        list(tgt_object.get_issues().values()),
+        tgt_issues,
         src_object,
         tgt_object,
         sync_settings=sync_settings,
@@ -642,13 +714,22 @@ def sync_objects(
         str(tgt_object),
         "bidirectional" if sync_settings.get(SYNC_BIDIRECTIONAL) else "unidirectional",
     )
+    hotspot_args = {}
+    # Bidirectional sync is within a single platform, where findings are not migrated from hotspots to issues
+    to_issues = sync_func is sync_lists and hotspot_to_issue.hotspots_are_issues(tgt_object.endpoint)
+    if to_issues:
+        log.info("Hotspots are deprecated on target, source hotspots with no matching target hotspot will be searched in target issues")
+        hotspot_args["tgt_issues"] = tgt_issues
     (tmp_report, hotspot_counters) = sync_func(
         list(src_object.get_hotspots().values()),
         list(tgt_object.get_hotspots().values()),
         src_object,
         tgt_object,
         sync_settings=sync_settings,
+        **hotspot_args,
     )
+    if to_issues:
+        hotspot_counters.setdefault(HOTSPOT_TO_ISSUE_MATCH, 0)
     report += tmp_report
     hotspot_counters = {f"hotspots_{k}": v for k, v in hotspot_counters.items()}
 
