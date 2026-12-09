@@ -45,7 +45,7 @@ from sonar.audit.problem import Problem
 from sonar.audit.rules import RuleId, get_rule
 from sonar.permissions import global_permissions, permission_templates, permissions
 from sonar.settings import Setting
-from sonar.util import update_center
+from sonar.util import rate_limiter, update_center
 
 if TYPE_CHECKING:
     from sonar.util.types import ApiParams, ApiPayload, ConfigSettings, KeyList, ObjectJsonRepr
@@ -302,7 +302,11 @@ class Platform(object):
         kwargs["headers"] = headers
         try:
             retry = True
+            limiter = rate_limiter.get_limiter(host) if self.is_sonarcloud() else None
+            nb_429 = 0
             while retry:
+                if limiter is not None:
+                    limiter.acquire()
                 start = time.perf_counter_ns()
                 r = request(
                     url=host + api,
@@ -316,6 +320,12 @@ class Platform(object):
                 log.debug("%s: %s took %d ms", req_type, url, (time.perf_counter_ns() - start) // 1000000)
                 if retry:
                     self.local_url = new_url
+                elif limiter is not None and r.status_code == HTTPStatus.TOO_MANY_REQUESTS and nb_429 < len(rate_limiter.RETRY_DELAYS):
+                    delay = rate_limiter.RETRY_DELAYS[nb_429]
+                    nb_429 += 1
+                    log.warning("HTTP 429 Too Many Requests on %s, pausing API calls %ds (retry %d)", api, delay, nb_429)
+                    limiter.pause(delay)
+                    retry = True
             r.raise_for_status()
         except HTTPError as e:
             code = r.status_code
