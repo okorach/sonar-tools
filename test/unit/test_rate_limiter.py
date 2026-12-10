@@ -1,11 +1,15 @@
 """Unit tests of the API rate limiter"""
 
+import sys
 import time
+from datetime import datetime, timedelta, timezone
+from email.utils import format_datetime
 from unittest.mock import MagicMock, patch
 
 import pytest
 import requests
 
+from cli import options
 from sonar import exceptions, platform
 from sonar.util import rate_limiter
 
@@ -35,9 +39,25 @@ def test_pause_blocks_callers() -> None:
     assert time.monotonic() - start >= 0.25
 
 
-def test_get_limiter_is_shared_per_host() -> None:
-    assert rate_limiter.get_limiter("https://a") is rate_limiter.get_limiter("https://a")
-    assert rate_limiter.get_limiter("https://a") is not rate_limiter.get_limiter("https://b")
+def test_get_limiter_is_process_wide() -> None:
+    assert rate_limiter.get_limiter() is rate_limiter.get_limiter()
+
+
+def test_retry_delay_honors_retry_after() -> None:
+    assert rate_limiter.retry_delay("45", 0) == 45  # noqa: PLR2004
+    assert rate_limiter.retry_delay("1.5", 2) == 1.5  # noqa: PLR2004
+    assert rate_limiter.retry_delay("99999", 0) == rate_limiter.MAX_RETRY_AFTER
+
+
+def test_retry_delay_http_date() -> None:
+    date = format_datetime(datetime.now(timezone.utc) + timedelta(seconds=60), usegmt=True)
+    assert 55 <= rate_limiter.retry_delay(date, 0) <= 60  # noqa: PLR2004
+
+
+def test_retry_delay_fallback() -> None:
+    for attempt, expected in enumerate(rate_limiter.RETRY_DELAYS):
+        assert rate_limiter.retry_delay(None, attempt) == expected
+        assert rate_limiter.retry_delay("garbage", attempt) == expected
 
 
 def _response(status: int) -> requests.Response:
@@ -62,6 +82,18 @@ def test_429_is_retried_with_increasing_pauses() -> None:
     assert mock_acquire.call_count == 4  # noqa: PLR2004
 
 
+def test_429_retry_after_header_has_priority() -> None:
+    """Retry-After on a 429 is used as pause instead of the default delay"""
+    endpoint = platform.Platform(url="https://sonarcloud.io", token="fake", org="myorg")
+    r429 = _response(429)
+    r429.headers["Retry-After"] = "7"
+    request = MagicMock(side_effect=[r429, _response(200)])
+    request.__name__ = "get"
+    with patch.object(rate_limiter.RateLimiter, "pause") as mock_pause, patch.object(rate_limiter.RateLimiter, "acquire"):
+        endpoint._Platform__run_request(request, "issues/search")
+    assert [c.args[0] for c in mock_pause.call_args_list] == [7]
+
+
 def test_429_persisting_raises() -> None:
     """Mocked SQC: 429 forever. After the retries are exhausted the request fails"""
     endpoint = platform.Platform(url="https://sonarcloud.io", token="fake", org="myorg")
@@ -82,3 +114,40 @@ def test_no_429_retry_on_non_sqc() -> None:
         with pytest.raises(exceptions.SonarException):
             endpoint._Platform__run_request(request, "issues/search")
     assert request.call_count == 1
+
+
+def test_set_max_calls_scales_resume_threshold() -> None:
+    limiter = rate_limiter.RateLimiter()
+    limiter.set_max_calls(800)
+    assert (limiter.max_calls, limiter.resume_calls) == (800, 750)  # noqa: PLR2004
+    limiter.set_max_calls(1)
+    assert (limiter.max_calls, limiter.resume_calls) == (1, 1)
+
+
+def test_set_max_calls_overrides_process_limiter() -> None:
+    limiter = rate_limiter.get_limiter()
+    saved = (limiter.max_calls, limiter.resume_calls)
+    try:
+        rate_limiter.set_max_calls(100)
+        assert rate_limiter.get_limiter().max_calls == 100  # noqa: PLR2004
+        with pytest.raises(ValueError):
+            rate_limiter.set_max_calls(0)
+    finally:
+        limiter.max_calls, limiter.resume_calls = saved
+
+
+def test_rate_limiting_cli_option() -> None:
+    limiter = rate_limiter.get_limiter()
+    saved = (limiter.max_calls, limiter.resume_calls)
+    try:
+        for value, ok in (("500", True), ("0", False), ("-3", False)):
+            parser = options.set_common_args("test")
+            with patch.object(sys, "argv", ["sonar-tools", "-t", "squ_" + "a" * 40, "--rate_limiting", value]):
+                if ok:
+                    options.parse_and_check(parser, verify_token=False)
+                    assert limiter.max_calls == int(value)
+                else:
+                    with pytest.raises(options.ArgumentsError):
+                        options.parse_and_check(parser, verify_token=False)
+    finally:
+        limiter.max_calls, limiter.resume_calls = saved

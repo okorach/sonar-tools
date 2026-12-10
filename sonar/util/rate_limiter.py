@@ -23,13 +23,16 @@
 import threading
 import time
 from collections import deque
+from datetime import datetime
+from email.utils import parsedate_to_datetime
 
 import sonar.logging as log
 
 WINDOW_SECONDS = 300  # 5 minutes
 MAX_CALLS = 8000  # Never exceed this number of calls in the window
 RESUME_CALLS = 7500  # Once blocked, resume when below this number of calls in the window
-RETRY_DELAYS = (10, 20, 30)  # Successive pauses (seconds) when HTTP 429 is received
+RETRY_DELAYS = (10, 20, 30)  # Successive pauses (seconds) when HTTP 429 is received and no Retry-After header
+MAX_RETRY_AFTER = WINDOW_SECONDS  # Upper bound for a pause requested by a Retry-After header
 
 
 class RateLimiter:
@@ -70,6 +73,12 @@ class RateLimiter:
             return max(self._calls[len(self._calls) - self.resume_calls] + self.window - now, 0.01)
         return 0.0
 
+    def set_max_calls(self, max_calls: int) -> None:
+        """Changes the max number of calls per window. The resume threshold keeps the same ratio to the max as the defaults"""
+        with self._lock:
+            self.max_calls = max_calls
+            self.resume_calls = max(1, min(max_calls, round(max_calls * RESUME_CALLS / MAX_CALLS)))
+
     def acquire(self) -> None:
         """Blocks until a call is allowed, then records it"""
         while True:
@@ -87,13 +96,40 @@ class RateLimiter:
             self._paused_until = max(self._paused_until, time.monotonic() + seconds)
 
 
-_LIMITERS: dict[str, RateLimiter] = {}
-_LIMITERS_LOCK = threading.Lock()
+_LIMITER: RateLimiter | None = None
+_LIMITER_LOCK = threading.Lock()
 
 
-def get_limiter(key: str) -> RateLimiter:
-    """Returns the process wide rate limiter for a given host (created on first use)"""
-    with _LIMITERS_LOCK:
-        if key not in _LIMITERS:
-            _LIMITERS[key] = RateLimiter()
-        return _LIMITERS[key]
+def get_limiter() -> RateLimiter:
+    """Returns the process wide rate limiter (created on first use).
+    SonarQube Cloud limits calls per client, regardless of the host name used (<sqc_url> or api.<sqc_url>),
+    so a single limiter is shared by all threads and all hosts."""
+    global _LIMITER  # noqa: PLW0603
+    with _LIMITER_LOCK:
+        if _LIMITER is None:
+            _LIMITER = RateLimiter()
+        return _LIMITER
+
+
+def set_max_calls(max_calls: int) -> None:
+    """Overrides the default max number of calls per window (MAX_CALLS) of the process wide rate limiter"""
+    if max_calls < 1:
+        raise ValueError(f"Max number of API calls per {int(WINDOW_SECONDS)}s must be strictly positive, got {max_calls}")
+    log.info("API rate limiting set to %d calls per %ds (SonarQube Cloud only)", max_calls, int(WINDOW_SECONDS))
+    get_limiter().set_max_calls(max_calls)
+
+
+def retry_delay(retry_after: str | None, attempt: int) -> float:
+    """Returns the pause (seconds) to apply after a HTTP 429.
+    The Retry-After header (seconds or HTTP date) is honored in priority if present and valid,
+    otherwise falls back to RETRY_DELAYS[attempt] (attempt is 0-based)."""
+    if retry_after:
+        try:
+            return min(max(float(retry_after), 0.0), MAX_RETRY_AFTER)
+        except ValueError:
+            try:
+                dt = parsedate_to_datetime(retry_after)
+                return min(max((dt - datetime.now(dt.tzinfo)).total_seconds(), 0.0), MAX_RETRY_AFTER)
+            except (TypeError, ValueError):
+                log.debug("Ignoring invalid Retry-After header '%s'", retry_after)
+    return RETRY_DELAYS[attempt]

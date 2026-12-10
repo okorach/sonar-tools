@@ -302,7 +302,7 @@ class Platform(object):
         kwargs["headers"] = headers
         try:
             retry = True
-            limiter = rate_limiter.get_limiter(host) if self.is_sonarcloud() else None
+            limiter = rate_limiter.get_limiter() if self.is_sonarcloud() else None
             nb_429 = 0
             while retry:
                 if limiter is not None:
@@ -321,7 +321,7 @@ class Platform(object):
                 if retry:
                     self.local_url = new_url
                 elif limiter is not None and r.status_code == HTTPStatus.TOO_MANY_REQUESTS and nb_429 < len(rate_limiter.RETRY_DELAYS):
-                    delay = rate_limiter.RETRY_DELAYS[nb_429]
+                    delay = rate_limiter.retry_delay(r.headers.get("Retry-After"), nb_429)
                     nb_429 += 1
                     log.warning("HTTP 429 Too Many Requests on %s, pausing API calls %ds (retry %d)", api, delay, nb_429)
                     limiter.pause(delay)
