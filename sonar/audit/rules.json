@@ -399,7 +399,31 @@
         "severity": "LOW",
         "type": "PERFORMANCE",
         "object": "Project",
-        "message": "{} has {} LoCs of utility languages (XML, JSON), this is suspiciously high, verify scanning settings"
+        "message": "{} has {} LoCs of utility languages (XML, JSON, YAML, HTML), this is suspiciously high, verify scanning settings"
+    },
+    "PROJ_SUSPICIOUS_BUILD_ARTIFACTS": {
+        "severity": "MEDIUM",
+        "type": "PERFORMANCE",
+        "object": "Project",
+        "message": "{} has source code in directories that look like build artifacts (e.g. {}), verify scanning settings and exclusions"
+    },
+    "PROJ_SUSPICIOUS_GENERATED_CODE": {
+        "severity": "MEDIUM",
+        "type": "PERFORMANCE",
+        "object": "Project",
+        "message": "{} has source code in files or directories that look like generated code (e.g. {}), verify scanning settings and exclusions"
+    },
+    "PROJ_SUSPICIOUS_3RD_PARTY_CODE": {
+        "severity": "MEDIUM",
+        "type": "PERFORMANCE",
+        "object": "Project",
+        "message": "{} has source code in directories that look like 3rd party libraries (e.g. {}), verify scanning settings and exclusions"
+    },
+    "PROJ_SUSPICIOUS_TEST_CODE": {
+        "severity": "LOW",
+        "type": "PERFORMANCE",
+        "object": "Project",
+        "message": "{} has lines of code in directories that look like test code (e.g. {}), verify test sources settings"
     },
     "PROJ_MAIN_AND_MASTER": {
         "severity": "MEDIUM",

@@ -177,6 +177,12 @@ sonar-audit --what projects -f projectsAudit.csv --csvSeparator ';'
 - Projects: (if `audit.projects = yes`, default `yes`)
   - Projects provisioned but never analyzed
   - Projects key not matching a pattern defined in the `audit.projects.keyPattern` setting
+  - Projects with a suspiciously high proportion (> 50%, and over 100K LoCs) of utility languages (XML, JSON, YAML, HTML) (`PROJ_UTILITY_LOCS`, if `audit.projects.utilityLocs = yes`)
+  - Projects analyzing source code that is likely not to be first party code (if `audit.projects.suspiciousCode = yes`, default `yes`). Each case is a distinct audit problem, raised only if the matching files have LoCs:
+    - `PROJ_SUSPICIOUS_BUILD_ARTIFACTS`: files in directories hinting at build artifacts (`target`, `build`, `bin`, `obj`, `dist`, `out`)
+    - `PROJ_SUSPICIOUS_GENERATED_CODE`: files in directories (`gen`, `generated`, `__generated__`, `generated-sources`...) or with names (`*.pb.go`, `*_pb2.py`, `*.g.cs`, `*.Designer.cs`, `*.min.js`, `zz_generated*.go`, `*.g.dart`...) hinting at generated code
+    - `PROJ_SUSPICIOUS_3RD_PARTY_CODE`: files in directories hinting at 3rd party libraries (`node_modules`, `vendor`, `bower_components`, `site-packages`, `includes`, `contrib`, `.venv`...)
+    - `PROJ_SUSPICIOUS_TEST_CODE`: files with non zero LoCs in directories hinting at test code (`test`, `tests`, `__tests__`, `spec`, `e2e`...) 
   - Projects not analyzed since `audit.projects.maxLastAnalysisAge` days (on any branch) (default 180 days)
   - Project branches not kept permanently and not analyzed since `audit.projects.branches.maxLastAnalysisAge` (default 30 days)
   - Pull requests not analyzed since `audit.projects.pullRequests.maxLastAnalysisAge`(default 30 days)
