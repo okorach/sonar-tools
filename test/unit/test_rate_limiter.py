@@ -1,6 +1,7 @@
 """Unit tests of the API rate limiter"""
 
 import sys
+import threading
 import time
 from datetime import datetime, timedelta, timezone
 from email.utils import format_datetime
@@ -157,3 +158,31 @@ def test_rate_limiting_cli_option() -> None:
                         options.parse_and_check(parser, verify_token=False)
     finally:
         limiter.max_calls, limiter.resume_calls = saved
+
+
+def test_never_exceeds_max_calls_with_many_threads() -> None:
+    """8 threads share one limiter and do 80 calls in total: in no sliding window there may be more than max_calls calls"""
+    max_calls, window, nb_threads, calls_per_thread = 20, 1.0, 8, 10
+    limiter = rate_limiter.RateLimiter(max_calls=max_calls, resume_calls=15, window=window)
+    stamps: list[float] = []
+
+    def worker() -> None:
+        for _ in range(calls_per_thread):
+            limiter.acquire()
+            stamps.append(time.monotonic())
+
+    threads = [threading.Thread(target=worker) for _ in range(nb_threads)]
+    start = time.monotonic()
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=30)
+    assert not any(t.is_alive() for t in threads), "Threads are stuck"
+    assert len(stamps) == nb_threads * calls_per_thread
+    assert time.monotonic() - start >= window  # The limiter did throttle
+    # Timestamps are taken slightly after the limiter's own, so check on a slightly shorter window to absorb scheduling jitter
+    stamps.sort()
+    check_window = window - 0.15
+    for i, t0 in enumerate(stamps):
+        in_window = sum(1 for t in stamps[i:] if t < t0 + check_window)
+        assert in_window <= max_calls, f"{in_window} calls in {check_window}s starting at index {i}"
