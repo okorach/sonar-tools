@@ -21,6 +21,7 @@
 """Thread-safe API rate limiter, used against SonarQube Cloud which enforces API rate limits"""
 
 import math
+import random
 import threading
 import time
 from collections import deque
@@ -34,6 +35,7 @@ MAX_CALLS = 8000  # Never exceed this number of calls in the window
 RESUME_CALLS = 7500  # Once blocked, resume when below this number of calls in the window
 RETRY_DELAYS = (10, 20, 30)  # Successive pauses (seconds) when HTTP 429 is received and no Retry-After header
 MAX_RETRY_AFTER = WINDOW_SECONDS  # Upper bound for a pause requested by a Retry-After header
+PAUSE_JITTER = 2.0  # Max random extra wait (seconds) per caller when a pause ends, so that waiting threads don't all retry at the same instant
 MIN_RETRY_AFTER = 1.0  # Lower bound, so that Retry-After: 0 does not trigger back-to-back retries
 
 
@@ -42,14 +44,18 @@ class RateLimiter:
 
     Proactive: once MAX_CALLS calls were made in the last WINDOW_SECONDS, new calls are blocked
     until the number of calls in the window drops below RESUME_CALLS.
-    Reactive: pause() blocks all callers for a given delay (used on HTTP 429).
+    Reactive: pause() blocks all callers for a given delay (used on HTTP 429), each caller waiting a bit more
+    by a random jitter so that they don't all resume at the same instant.
     """
 
-    def __init__(self, max_calls: int = MAX_CALLS, resume_calls: int = RESUME_CALLS, window: float = WINDOW_SECONDS) -> None:
+    def __init__(
+        self, max_calls: int = MAX_CALLS, resume_calls: int = RESUME_CALLS, window: float = WINDOW_SECONDS, jitter: float = PAUSE_JITTER
+    ) -> None:
         """Constructor"""
         self.max_calls = max_calls
         self.resume_calls = resume_calls
         self.window = window
+        self.jitter = jitter
         self._calls: deque[float] = deque()
         self._blocked = False
         self._paused_until = 0.0
@@ -63,7 +69,8 @@ class RateLimiter:
         """Returns how long the caller must wait before issuing a call (0 if it can go). Must hold the lock."""
         self._purge(now)
         if now < self._paused_until:
-            return self._paused_until - now
+            # Each caller adds its own random extra wait to avoid a thundering herd when the pause ends
+            return self._paused_until - now + random.uniform(0, self.jitter)  # noqa: S311
         if not self._blocked and len(self._calls) >= self.max_calls:
             log.warning("API rate limit threshold (%d calls in %ds) reached, pausing API calls", self.max_calls, int(self.window))
             self._blocked = True

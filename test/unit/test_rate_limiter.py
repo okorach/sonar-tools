@@ -40,6 +40,33 @@ def test_pause_blocks_callers() -> None:
     assert time.monotonic() - start >= 0.25
 
 
+def test_pause_end_is_spread_by_jitter() -> None:
+    """After a pause, waiting threads must not all resume at the same instant"""
+    limiter = rate_limiter.RateLimiter(jitter=1.0)
+    limiter.pause(0.2)
+    stamps: list[float] = []
+
+    def worker() -> None:
+        limiter.acquire()
+        stamps.append(time.monotonic())
+
+    threads = [threading.Thread(target=worker) for _ in range(8)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=10)
+    assert len(stamps) == 8  # noqa: PLR2004
+    assert max(stamps) - min(stamps) > 0.05  # noqa: PLR2004
+
+
+def test_pause_without_jitter_is_exact() -> None:
+    limiter = rate_limiter.RateLimiter(jitter=0)
+    limiter.pause(0.2)
+    start = time.monotonic()
+    limiter.acquire()
+    assert 0.15 <= time.monotonic() - start < 0.5  # noqa: PLR2004
+
+
 def test_get_limiter_is_process_wide() -> None:
     assert rate_limiter.get_limiter() is rate_limiter.get_limiter()
 
