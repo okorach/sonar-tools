@@ -29,6 +29,7 @@ import sonar.logging as log
 import sonar.util.misc as util
 import sonar.utilities as sutil
 from sonar import errcodes, exceptions, version
+from sonar.util import rate_limiter
 
 # Command line options
 
@@ -52,6 +53,7 @@ VERBOSE_SHORT = "v"
 VERBOSE = "verbosity"
 
 HTTP_TIMEOUT = "httpTimeout"
+RATE_LIMITING = "rate_limiting"
 SKIP_VERSION_CHECK = "skipVersionCheck"
 CERT_SHORT = "c"
 CERT = "clientCert"
@@ -203,6 +205,10 @@ def parse_and_check(parser: ArgumentParser, logger_name: Optional[str] = None, v
     kwargs = vars(args)
     log.set_logger(filename=kwargs[LOGFILE], logger_name=logger_name)
     log.set_debug_level(kwargs.pop(VERBOSE))
+    if (max_calls := kwargs.pop(RATE_LIMITING, None)) is not None:
+        if max_calls < 1:
+            raise ArgumentsError(f"CLI argument --{RATE_LIMITING} value must be a strictly positive number of calls per 5 minutes")
+        rate_limiter.set_max_calls(max_calls)
 
     log.info("sonar-tools version %s", version.PACKAGE_VERSION)
 
@@ -344,6 +350,15 @@ def set_common_args(desc: str) -> ArgumentParser:
 
     args = [f"--{HTTP_TIMEOUT}"]
     parser = add_optional_arg(parser, *args, default=10, help="HTTP timeout for requests to SonarQube, 10 by default (in seconds)")
+
+    args = [f"--{RATE_LIMITING}"]
+    parser = add_optional_arg(
+        parser,
+        *args,
+        type=int,
+        help="Max number of API calls per 5 minutes sent to SonarQube Cloud (ignored for SonarQube Server), default 8000. "
+        "Calls are paused when reached, and resume when 6%% below",
+    )
 
     args = [f"--{SKIP_CERT_VERIFY}"]
     parser = add_optional_arg(parser, *args, action="store_true", help="Skips SSL certificate verification (useful for self-signed certificates)")

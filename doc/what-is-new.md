@@ -1,5 +1,6 @@
 # Next version
 
+* All commands: API calls to SonarQube Cloud are now rate limited (8000 calls per 5 minutes by default, configurable with `--rate_limiting`), and HTTP 429 responses are retried after pausing all API calls, for the duration of the `Retry-After` header if provided, or 10s, 20s, 30s (#2495)
 * `sonar-findings-sync`: When the target is SonarQube Server 2026.5 or higher, or SonarQube Cloud, where hotspots are deprecated, source hotspots with no matching target hotspot are synchronized with the corresponding target issue. The report has a new `syncType` field (#2491)
 * `sonar-loc`, `sonar-measures-export` and `sonar-projects --export`: Add `--lastAnalysisDays` option to only process projects analyzed in the last given number of days (#2484)
 * `sonar-findings-export` and `sonar-findings-sync`: Add `--lastChangeDays` option to only process issues and hotspots modified in the last given number of days (#2484)

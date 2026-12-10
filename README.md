@@ -79,6 +79,7 @@ The user corresponding to the token must have enough permissions to achieve the 
 `ERROR` and above is always active.
 - `-c` or `--clientCert` : Allows to specify an optional client certificate file (as .pem file)
 - `--skipCertVerify` : Skips SSL certificate verification. This is useful when connecting to a SonarQube Server that uses a self-signed certificate
+- `--rate_limiting` : Sets the maximum number of API calls per 5 minutes sent to SonarQube Cloud (default 8000). Calls are paused when reached and resume when the rate falls 6% below. API rate limiting only applies to SonarQube Cloud, and HTTP 429 responses are retried honoring the `Retry-After` header (or after 10s, 20s, 30s)
 - `--httpTimeout` : Sets the timeout for HTTP(S) requests to the SonarQube Server or Cloud platform, in seconds
 - `--skipVersionCheck` : Starting with **sonar-tools** 2.11, by default all sonar tools occasionnally check on pypi.org if there is a new version of **sonar-tools** available, and output a warning log if that is the case. You can skip this check with this option.
 - `-l <logFile>` : Send logs to **<logFile>**, stdout by default
