@@ -20,6 +20,7 @@
 
 """Thread-safe API rate limiter, used against SonarQube Cloud which enforces API rate limits"""
 
+import math
 import threading
 import time
 from collections import deque
@@ -33,6 +34,7 @@ MAX_CALLS = 8000  # Never exceed this number of calls in the window
 RESUME_CALLS = 7500  # Once blocked, resume when below this number of calls in the window
 RETRY_DELAYS = (10, 20, 30)  # Successive pauses (seconds) when HTTP 429 is received and no Retry-After header
 MAX_RETRY_AFTER = WINDOW_SECONDS  # Upper bound for a pause requested by a Retry-After header
+MIN_RETRY_AFTER = 1.0  # Lower bound, so that Retry-After: 0 does not trigger back-to-back retries
 
 
 class RateLimiter:
@@ -125,11 +127,14 @@ def retry_delay(retry_after: str | None, attempt: int) -> float:
     otherwise falls back to RETRY_DELAYS[attempt] (attempt is 0-based)."""
     if retry_after:
         try:
-            return min(max(float(retry_after), 0.0), MAX_RETRY_AFTER)
+            seconds = float(retry_after)
         except ValueError:
             try:
                 dt = parsedate_to_datetime(retry_after)
-                return min(max((dt - datetime.now(dt.tzinfo)).total_seconds(), 0.0), MAX_RETRY_AFTER)
+                seconds = (dt - datetime.now(dt.tzinfo)).total_seconds()
             except (TypeError, ValueError):
-                log.debug("Ignoring invalid Retry-After header '%s'", retry_after)
+                seconds = math.nan
+        if math.isfinite(seconds):
+            return min(max(seconds, MIN_RETRY_AFTER), MAX_RETRY_AFTER)
+        log.debug("Ignoring invalid Retry-After header '%s'", retry_after)
     return RETRY_DELAYS[attempt]

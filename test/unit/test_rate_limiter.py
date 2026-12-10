@@ -54,6 +54,12 @@ def test_retry_delay_http_date() -> None:
     assert 55 <= rate_limiter.retry_delay(date, 0) <= 60  # noqa: PLR2004
 
 
+def test_retry_delay_edge_values() -> None:
+    assert rate_limiter.retry_delay("0", 1) == rate_limiter.MIN_RETRY_AFTER
+    assert rate_limiter.retry_delay("nan", 1) == rate_limiter.RETRY_DELAYS[1]
+    assert rate_limiter.retry_delay("inf", 1) == rate_limiter.RETRY_DELAYS[1]
+
+
 def test_retry_delay_fallback() -> None:
     for attempt, expected in enumerate(rate_limiter.RETRY_DELAYS):
         assert rate_limiter.retry_delay(None, attempt) == expected
@@ -142,7 +148,7 @@ def test_rate_limiting_cli_option() -> None:
     try:
         for value, ok in (("500", True), ("0", False), ("-3", False)):
             parser = options.set_common_args("test")
-            with patch.object(sys, "argv", ["sonar-tools", "-t", "squ_" + "a" * 40, "--rate_limiting", value]):
+            with patch.object(sys, "argv", ["sonar-tools", "-t", "squ_" + "a" * 40, "-u", "http://localhost:9000", "--skipVersionCheck", "--rate_limiting", value]):
                 if ok:
                     options.parse_and_check(parser, verify_token=False)
                     assert limiter.max_calls == int(value)
