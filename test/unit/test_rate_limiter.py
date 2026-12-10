@@ -176,7 +176,9 @@ def test_rate_limiting_cli_option() -> None:
     try:
         for value, ok in (("500", True), ("0", False), ("-3", False)):
             parser = options.set_common_args("test")
-            with patch.object(sys, "argv", ["sonar-tools", "-t", "squ_" + "a" * 40, "-u", "http://localhost:9000", "--skipVersionCheck", "--rate_limiting", value]):
+            with patch.object(
+                sys, "argv", ["sonar-tools", "-t", "squ_" + "a" * 40, "-u", "http://localhost:9000", "--skipVersionCheck", "--rate_limiting", value]
+            ):
                 if ok:
                     options.parse_and_check(parser, verify_token=False)
                     assert limiter.max_calls == int(value)
