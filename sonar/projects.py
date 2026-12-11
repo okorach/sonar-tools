@@ -61,6 +61,7 @@ if TYPE_CHECKING:
 
 MAX_PAGE_SIZE = 500
 _TREE_API = "components/tree"
+_MEASURES_TREE_API = "measures/component_tree"
 _CONTAINS_AI_CODE = "containsAiCode"
 _BIND_SEP = ":::"
 _AUDIT_BRANCHES_PARAM = "audit.projects.branches"
@@ -440,7 +441,7 @@ class Project(Component):
         page = 1
         while True:
             params = {"component": self.key, "qualifiers": "DIR,FIL", "strategy": "all", "metricKeys": "ncloc", "ps": 500, "p": page}
-            data = json.loads(self.get(api=_TREE_API, params=params).text)
+            data = json.loads(self.get(api=_MEASURES_TREE_API, params=params).text)
             components += data.get("components", [])
             paging = data.get("paging", {})
             if page * paging.get("pageSize", 500) >= paging.get("total", 0):
