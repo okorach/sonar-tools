@@ -21,8 +21,14 @@
 
 """Test of the tasks module and class"""
 
+import pathlib
+
+import jprops
+import pytest
+
 import utilities as tutil
 from sonar import tasks
+from sonar.util import misc as util
 import credentials
 
 
@@ -78,3 +84,40 @@ def test_no_scanner_context() -> None:
 #     logging.set_debug_level("DEBUG")
 #     assert tasks.Task.search_last(tutil.SQ, component_key=tutil.LIVE_PROJECT, branch="master") is not None
 #     assert tasks.Task.search_last(tutil.SQ, component_key=tutil.LIVE_PROJECT, branch="comma,branch") is None
+
+
+def _load_suspicious_exclusions_settings() -> tuple[list[str], list[str]]:
+    """Loads the default suspicious exclusions patterns and exceptions the way sonar-audit does"""
+    with open(pathlib.Path(tasks.__file__).parent / "cli" / "sonar-audit.properties", encoding="utf-8") as fp:
+        props = jprops.load_properties(fp)
+    return (
+        util.csv_to_list(props["audit.projects.suspiciousExclusionsPatterns"]),
+        util.csv_to_list(props["audit.projects.suspiciousExclusionsExceptions"]),
+    )
+
+
+@pytest.mark.parametrize(
+    ("pattern", "expected"),
+    [
+        ("**/*", 1),
+        ("**/*.", 1),
+        ("**/*.py", 1),
+        ("**/*.java", 1),
+        ("**/*.js*", 1),
+        ("**/foo/**", 1),
+        ("**/*.exe", 0),
+        ("**/*.bin", 0),
+        ("**/*.pyc", 0),
+        ("**/*.png", 0),
+        ("**/node_modules/**", 0),
+        ("**/__pycache__/**", 0),
+        ("src/generated/Foo.java", 0),
+    ],
+)
+def test_suspicious_exclusions_default_patterns(pattern: str, expected: int) -> None:
+    """Default suspicious exclusions patterns flag only overly broad exclusions, not binary file extensions"""
+    susp, exceptions = _load_suspicious_exclusions_settings()
+    task = object.__new__(tasks.Task)
+    task.concerned_object = "dummy-project"
+    problems = task._Task__audit_exclusions(pattern, susp, exceptions)  # noqa: SLF001  # pylint: disable=protected-access
+    assert len(problems) == expected, f"Pattern '{pattern}'"
