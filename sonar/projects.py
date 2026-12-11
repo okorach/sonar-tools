@@ -44,6 +44,7 @@ from sonar import branches, devops, exceptions, measures, pull_requests, quality
 from sonar import qualitygates as qg
 from sonar.api.manager import ApiOperation as Oper
 from sonar.audit import severities
+from sonar.audit import suspicious_paths as suspicious
 from sonar.audit.problem import Problem
 from sonar.audit.rules import RuleId, get_rule
 from sonar.components import Component
@@ -60,6 +61,7 @@ if TYPE_CHECKING:
 
 MAX_PAGE_SIZE = 500
 _TREE_API = "components/tree"
+_MEASURES_TREE_API = "measures/component_tree"
 _CONTAINS_AI_CODE = "containsAiCode"
 _BIND_SEP = ":::"
 _AUDIT_BRANCHES_PARAM = "audit.projects.branches"
@@ -427,11 +429,57 @@ class Project(Component):
             (lang, ncloc) = lang_entry.split("=")
             languages[lang] = int(ncloc)
             total_locs += int(ncloc)
-        utility_locs = sum(lcount for lang, lcount in languages.items() if lang in ("xml", "json"))
+        utility_locs = sum(lcount for lang, lcount in languages.items() if lang in suspicious.UTILITY_LANGUAGES)
         if total_locs > 100000 and (utility_locs / total_locs) > 0.5:
             return [Problem(get_rule(RuleId.PROJ_UTILITY_LOCS), self, str(self), utility_locs)]
         log.debug("%s utility LoCs count (%d) seems reasonable", str(self), utility_locs)
         return []
+
+    def __source_tree(self) -> list[dict[str, Any]]:
+        """Returns all directories and files of the project main branch, with their ncloc measure"""
+        components: list[dict[str, Any]] = []
+        page = 1
+        while True:
+            params = {"component": self.key, "qualifiers": "DIR,FIL", "strategy": "all", "metricKeys": "ncloc", "ps": 500, "p": page}
+            data = json.loads(self.get(api=_MEASURES_TREE_API, params=params).text)
+            components += data.get("components", [])
+            paging = data.get("paging", {})
+            if page * paging.get("pageSize", 500) >= paging.get("total", 0):
+                return components
+            page += 1
+
+    def audit_suspicious_source_code(self, audit_settings: ConfigSettings) -> list[Problem]:
+        """Audits the project source tree for build artifacts, generated code, 3rd party code and test code
+        that is analyzed as main source code"""
+        if not audit_settings.get("audit.projects.suspiciousCode", True):
+            log.debug("Suspicious source code audit disabled by configuration, skipping")
+            return []
+        log.debug("Auditing %s source tree for suspicious source code", str(self))
+        try:
+            tree = self.__source_tree()
+        except (ConnectionError, RequestException, exceptions.SonarException) as e:
+            sutil.handle_error(e, f"auditing source tree of {self}", catch_all=True)
+            return []
+        checks = (
+            (RuleId.PROJ_SUSPICIOUS_BUILD_ARTIFACTS, suspicious.is_build_artifact),
+            (RuleId.PROJ_SUSPICIOUS_GENERATED_CODE, suspicious.is_generated),
+            (RuleId.PROJ_SUSPICIOUS_3RD_PARTY_CODE, suspicious.is_third_party),
+            (RuleId.PROJ_SUSPICIOUS_TEST_CODE, suspicious.is_test),
+        )
+        problems = []
+        for rule_id, check in checks:
+            # Only files with LoCs are relevant: a directory name alone is not a problem if nothing in it is analyzed
+            hits = []
+            for comp in tree:
+                if comp.get("qualifier") != "FIL":
+                    continue
+                loc = next((int(m["value"]) for m in comp.get("measures", []) if m["metric"] == "ncloc"), 0)
+                if loc > 0 and check(comp.get("path", ""), False):
+                    hits.append(comp["path"])
+            if hits:
+                log.info("%s has %d suspicious files for %s", str(self), len(hits), rule_id.name)
+                problems.append(Problem(get_rule(rule_id), self, str(self), ", ".join(hits[:3])))
+        return problems
 
     def __audit_binding_valid(self, audit_settings: ConfigSettings) -> list[Problem]:
         if audit_settings.get(c.AUDIT_MODE_PARAM, "") == "housekeeper":
@@ -586,8 +634,8 @@ class Project(Component):
             if audit_settings.get(c.AUDIT_MODE_PARAM, "") != "housekeeper":
                 problems += self.audit_visibility(audit_settings)
                 problems += self.__audit_binding_valid(audit_settings)
-                # Skip language audit, as this can be problematic
-                # problems += self.__audit_languages(audit_settings)
+                problems += self.audit_languages(audit_settings)
+                problems += self.audit_suspicious_source_code(audit_settings)
                 problems += self.permissions().audit(audit_settings)
 
                 problems += self.__audit_scanner(audit_settings)
