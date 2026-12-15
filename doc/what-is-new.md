@@ -1,5 +1,6 @@
-# Next version
+# Version 3.23
 
+* `sonar-audit`: New audit of projects with suspicious source code (excessive proportion of utility languages, build artifacts, generated code, 3rd party libraries, test code counted in LoC) (#2497). Binary file exclusions (`**/*.exe`, `**/*.bin`, `**/*.pyc`) are no longer flagged as suspicious (#2500)
 * All commands: API calls to SonarQube Cloud are now rate limited (8000 calls per 5 minutes by default, configurable with `--rate_limiting`), and HTTP 429 responses are retried after pausing all API calls, for the duration of the `Retry-After` header if provided, or 10s, 20s, 30s (#2495)
 * `sonar-findings-sync`: When the target is SonarQube Server 2026.5 or higher, or SonarQube Cloud, where hotspots are deprecated, source hotspots with no matching target hotspot are synchronized with the corresponding target issue. The report has a new `syncType` field (#2491)
 * `sonar-loc`, `sonar-measures-export` and `sonar-projects --export`: Add `--lastAnalysisDays` option to only process projects analyzed in the last given number of days (#2484)
@@ -9,6 +10,10 @@
 * `sonar-audit`: Take into account that several SonarQube Server LTA versions are active in parallel, they are no longer reported as below LTA
 * The minimum Python version is now 3.10. `jsonschema` is capped below 5 and `termgraph` below 0.8
 * `sonar-findings-sync`: Fix issues of non main branches or pull requests failing to synchronize with an `IndexError`, and comments without author failing to be collected (#2486)
+* All commands: When an API call with a large page size (e.g. 500) fails with an HTTP 5xx error, the page size is dynamically reduced and the call retried (#2473)
+
+# Version 3.22
+
 * `sonar-loc`, `sonar-measures-export` and `sonar-projects --export`: Add `--analyzedAfter` option to only process projects whose last analysis (all branches and PRs) is equal or after a given date or datetime, for incremental extractions (#2472)
 * `sonar-housekeeper` and `sonar-audit`: Fix projects wrongly considered as stale (and eligible for deletion) when their most recent analysis is on a pull request (#2470)
 * `sonar-loc`: Add a `--sortby` option to sort the output by project key, lines of code or last analysis date, ascending or descending (#2424)
