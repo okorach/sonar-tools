@@ -21,9 +21,10 @@
 
 # ME="$( basename "${BASH_SOURCE[0]}" )"
 ROOT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && cd .. && pwd )"
-CONF_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+TOOLS_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+CONF_DIR="${ROOT_DIR}/conf"
 
-. "${CONF_DIR}/env.sh"
+. "${TOOLS_DIR}/env.sh"
 
 [[ ! -d "${BUILD_DIR}" ]] && mkdir "${BUILD_DIR}"
 

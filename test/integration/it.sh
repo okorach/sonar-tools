@@ -92,7 +92,7 @@ for env in "$@"
 do
 
     logmsg "Install sonar-tools current local version: root = ${TMP}"
-    cd "${REPO_ROOT}"; conf/deploy.sh nodoc nodocker 1>$IT_LOG_FILE 2>&1; cd -
+    cd "${REPO_ROOT}"; tools/deploy.sh nodoc nodocker 1>$IT_LOG_FILE 2>&1; cd -
 
     if [[ "${env}" = "sonarcloud" ]]; then
         logmsg "Running with environment ${env}"

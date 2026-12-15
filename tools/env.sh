@@ -19,7 +19,7 @@
 # Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 #
 
-VERSION=$(grep PACKAGE_VERSION "${ROOT_DIR}/sonar/version.py" | cut -d "=" -f 2 | cut -d '"' -f 2)
+VERSION=$(grep PACKAGE_VERSION "${ROOT_DIR}/src/sonar/version.py" | cut -d "=" -f 2 | cut -d '"' -f 2)
 BUILD_DIR="${ROOT_DIR}/build"
 
 PYLINT_REPORT="${BUILD_DIR}/pylint-report.out"

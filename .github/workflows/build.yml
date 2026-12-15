@@ -58,8 +58,8 @@ jobs:
         working-directory: .
         run: |
           python -m pip install ruff pylint flake8
-          chmod +x conf/run_linters.sh
-          conf/run_linters.sh
+          chmod +x tools/run_linters.sh
+          tools/run_linters.sh
       # - name: Cache SonarQube packages
       #  uses: actions/cache@v4
       #  with:
@@ -68,14 +68,14 @@ jobs:
       #    restore-keys: ${{ runner.os }}-sonar-cache
       - name: Patch project version
         run: |
-          version=$(grep PACKAGE_VERSION sonar/version.py | cut -d "=" -f 2 | sed "s/[\'\" ]//g")
+          version=$(grep PACKAGE_VERSION src/sonar/version.py | cut -d "=" -f 2 | sed "s/[\'\" ]//g")
           if [[ -z "$version" ]]; then
-            echo "Could not extract PACKAGE_VERSION from sonar/version.py" >&2
+            echo "Could not extract PACKAGE_VERSION from src/sonar/version.py" >&2
             exit 1
           fi
           # Ensure a newline separates any existing last line from the new key,
-          # in case sonar-project.properties does not end with a newline.
-          printf '\nsonar.projectVersion=%s\n' "$version" >> sonar-project.properties
+          # in case conf/sonar-project.properties does not end with a newline.
+          printf '\nsonar.projectVersion=%s\n' "$version" >> conf/sonar-project.properties
           echo "Set sonar.projectVersion=$version"
       - name: SonarQube Cloud scan
         uses: SonarSource/sonarqube-scan-action@v7
@@ -85,6 +85,7 @@ jobs:
         with:
           # Add: -Dsonar.userHome=./.sonar for local cache
           args: >
+            -Dproject.settings=conf/sonar-project.properties
             -Dsonar.verbose=false
             -Dsonar.python.xunit.reportPath=build/xunit-results.xml
             -Dsonar.python.coverage.reportPaths=build/coverage.xml

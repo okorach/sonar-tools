@@ -80,7 +80,7 @@ requires = [
 ]
 
 [tool.poetry]
-packages = [{include = "sonar"}, {include = "cli"}]
+packages = [{include = "sonar", from = "src"}, {include = "cli", from = "src"}]
 
 [tool.poetry.group.test.dependencies]
 pytest = ">=9.0.3"
@@ -199,6 +199,9 @@ keep-runtime-typing = true
 # Pylance / Pyright (Cursor): keep imports resolvable like `poetry run` / editable install.
 [tool.pyright]
 pythonVersion = "3.10"
-extraPaths = ["."]
+extraPaths = ["src"]
 # `requests` and similar libs are often resolved via stubs; this diagnostic is noisy (Pylance #77, Pyright #4757).
 reportMissingModuleSource = false
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]

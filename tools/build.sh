@@ -17,14 +17,15 @@
 #
 
 ROOT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && cd .. && pwd )"
-CONF_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+TOOLS_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+CONF_DIR="${ROOT_DIR}/conf"
 
 build_docs=0
 build_docker=0
 offline=0
 deps=0
 
-. "${CONF_DIR}/env.sh"
+. "${TOOLS_DIR}/env.sh"
 
 while [[ $# -ne 0 ]]; do
     case "${1}" in
@@ -50,8 +51,8 @@ echo "======= FORMATTING CODE ========="
 ruff format
 echo "======= BUILDING PACKAGE ========="
 if [[ "${offline}" = "1" ]]; then
-    cp "${ROOT_DIR}/conf/offline/setup.py" "${ROOT_DIR}/"
-    cp "${ROOT_DIR}/conf/offline/sonar-tools" "${ROOT_DIR}/"
+    cp "${TOOLS_DIR}/offline/setup.py" "${ROOT_DIR}/"
+    cp "${TOOLS_DIR}/offline/sonar-tools" "${ROOT_DIR}/"
     mv "${ROOT_DIR}/pyproject.toml" "${ROOT_DIR}/pyproject.toml.bak"
     python3 setup.py bdist_wheel
     mv "${ROOT_DIR}/pyproject.toml.bak" "${ROOT_DIR}/pyproject.toml"

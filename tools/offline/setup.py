@@ -20,8 +20,11 @@
 
 """Package setup"""
 
+import sys
+
 import setuptools
 
+sys.path.insert(0, "src")
 from sonar import version
 
 with open("README.md", encoding="utf-8") as fh:
@@ -41,7 +44,8 @@ setuptools.setup(
         "Documentation": "https://github.com/okorach/sonar-tools/README.md",
         "Source Code": "https://github.com/okorach/sonar-tools",
     },
-    packages=setuptools.find_packages(),
+    packages=setuptools.find_packages(where="src"),
+    package_dir={"": "src"},
     package_data={
         "sonar": [
             "LICENSE",

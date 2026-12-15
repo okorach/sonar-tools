@@ -21,7 +21,8 @@
 
 ME="$( basename "${BASH_SOURCE[0]}" )"
 ROOT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && cd .. && pwd )"
-CONF_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+TOOLS_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+CONF_DIR="${ROOT_DIR}/conf"
 
 external_format="${1}"
 localbuild="${2}"
@@ -34,7 +35,7 @@ if [[ "${localbuild}" = "" ]]; then
     fi
 fi
 
-. "${CONF_DIR}/env.sh"
+. "${TOOLS_DIR}/env.sh"
 
 [[ ! -d "${BUILD_DIR}" ]] && mkdir "${BUILD_DIR}"
 # rm -rf -- ${BUILD_DIR:?"."}/* .coverage */__pycache__ */*.pyc # mediatools/__pycache__  tests/__pycache__
@@ -42,7 +43,7 @@ fi
 if [[ "${linters_to_run}" == *"ruff"* ]]; then
     echo "===> Running ruff"
     rm -f "${RUFF_REPORT}"
-    ruff check . --output-format json | "${CONF_DIR}"/ruff2sonar.py "${external_format}" >"${RUFF_REPORT}"
+    ruff check . --output-format json | "${TOOLS_DIR}/ruff2sonar.py" "${external_format}" >"${RUFF_REPORT}"
     [[ ! -s "${RUFF_REPORT}" ]] && rm -f "${RUFF_REPORT}"
     ruff check . | tee "${BUILD_DIR}/ruff-report.txt"
 fi
@@ -50,7 +51,7 @@ fi
 if [[ "${linters_to_run}" == *"pylint"* ]]; then
     echo "===> Running pylint"
     rm -f "${PYLINT_REPORT}"
-    "${PYTHON}" -m pylint --rcfile "${CONF_DIR}"/pylintrc "${ROOT_DIR}"/*.py "${ROOT_DIR}"/*/*.py -r n --msg-template="{path}:{line}: [{msg_id}({symbol}), {obj}] {msg}" | tee "${PYLINT_REPORT}"
+    "${PYTHON}" -m pylint --rcfile "${CONF_DIR}"/pylintrc "${ROOT_DIR}"/src/*/*.py "${ROOT_DIR}"/src/*/*/*.py "${ROOT_DIR}"/tools/*.py -r n --msg-template="{path}:{line}: [{msg_id}({symbol}), {obj}] {msg}" | tee "${PYLINT_REPORT}"
     re=$?
     if [[ "${re}" = "32" ]]; then
         >&2 echo "ERROR: pylint execution failed, errcode ${re}, aborting..."
@@ -69,7 +70,7 @@ if [[ "${localbuild}" = "true" ]]; then
     if [[ "${linters_to_run}" == *"shellcheck"* ]]; then
         echo "===> Running shellcheck"
         shellcheck "$(find "${ROOT_DIR}" . -name '*.sh')" \
-            -s bash -f json | jq | tee "${BUILD_DIR}/shellcheck-report.json" | "${CONF_DIR}"/shellcheck2sonar.py "${external_format}" > "${SHELLCHECK_REPORT}"
+            -s bash -f json | jq | tee "${BUILD_DIR}/shellcheck-report.json" | "${TOOLS_DIR}/shellcheck2sonar.py" "${external_format}" > "${SHELLCHECK_REPORT}"
         [[ ! -s "${SHELLCHECK_REPORT}" ]] && rm -f "${SHELLCHECK_REPORT}"
         cat "${BUILD_DIR}/shellcheck-report.json"
     fi
@@ -88,10 +89,10 @@ if [[ "${localbuild}" = "true" ]]; then
     fi
     if [[ "${linters_to_run}" == *"trivy"* ]]; then
         echo "===> Running trivy"
-        "${CONF_DIR}"/build.sh docker
+        "${TOOLS_DIR}/build.sh" docker
         trivy image -f json -o "${BUILD_DIR}"/trivy_results.json olivierkorach/sonar-tools:latest
         cat "${BUILD_DIR}"/trivy_results.json
-        python3 "${CONF_DIR}"/trivy2sonar.py "${external_format}" < "${BUILD_DIR}"/trivy_results.json > "${TRIVY_REPORT}"
+        python3 "${TOOLS_DIR}/trivy2sonar.py" "${external_format}" < "${BUILD_DIR}"/trivy_results.json > "${TRIVY_REPORT}"
         [[ ! -s "${TRIVY_REPORT}" ]] && rm -f "${TRIVY_REPORT}"
         echo "===> Generating SBOM in CycloneDX format"
         trivy image -f cyclonedx -o "${BUILD_DIR}"/container.cdx.json olivierkorach/sonar-tools:latest

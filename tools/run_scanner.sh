@@ -20,9 +20,10 @@
 #
 
 ROOT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && cd .. && pwd )"
-CONF_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+TOOLS_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+CONF_DIR="${ROOT_DIR}/conf"
 
-. "${CONF_DIR}/env.sh"
+. "${TOOLS_DIR}/env.sh"
 
 auth=""
 if [[ "${SONAR_HOST_URL}" = "${SONAR_HOST_URL_9}" ]]; then
@@ -51,7 +52,7 @@ do
   shift
 done
 
-cmd="sonar-scanner -Dsonar.projectVersion=${VERSION} \
+cmd="sonar-scanner -Dproject.settings=${CONF_DIR}/sonar-project.properties -Dsonar.projectVersion=${VERSION} \
   -Dsonar.python.flake8.reportPaths=${FLAKE8_REPORT} \
   -Dsonar.python.pylint.reportPaths=${PYLINT_REPORT} \
   "${scanOpts[*]}""
