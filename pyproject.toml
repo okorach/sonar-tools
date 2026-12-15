@@ -49,7 +49,7 @@ Issues = "https://github.com/okorach/sonar-tools/issues"
 Changelog = "https://github.com/okorach/sonar-tools/blob/master/doc/what-is-new.md"
 
 [project.scripts]
-sonar-audit = "sonar.cli.audit:main"
+sonar-audit = "cli.audit:main"
 sonar-projects-export = "cli.projects_export:main"
 sonar-projects-import = "cli.projects_import:main"
 sonar-projects = "cli.projects_cli:main"
@@ -60,11 +60,11 @@ sonar-findings-sync = "cli.findings_sync:main"
 sonar-issues-export = "cli.findings_export:main"
 sonar-findings-export = "cli.findings_export:main"
 sonar-loc = "cli.loc:main"
-sonar-config = "sonar.cli.config:main"
+sonar-config = "cli.config:main"
 support-audit = "cli.support:main"
 sonar-rules = "cli.rules_cli:main"
-sonar-misra = "sonar.cli.misra:main"
-sonar-maturity = "sonar.cli.maturity:main"
+sonar-misra = "cli.misra:main"
+sonar-maturity = "cli.maturity:main"
 sonar-tools = "cli.sonar_tools:main"
 
 [build-system]

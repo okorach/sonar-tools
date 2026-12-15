@@ -362,7 +362,7 @@ def test_search_by_small() -> None:
     dirs = ["src", "conf", "tools", "migration", "test/unit"]
     if tutil.SQ.version() <= c.NEW_ISSUE_SEARCH_INTRO_VERSION:
         # Search does not aggregate subdirs in 9.9
-        dirs += ["src/sonar/permissions", "src/sonar/util", "src/sonar/dce", "src/sonar/cli"]
+        dirs += ["src/sonar/permissions", "src/sonar/util", "src/sonar/dce", "src/cli"]
     assert len(list1) == sum([len(Issue.search_by_directory(tutil.SQ, project=tutil.LIVE_PROJECT, directory=d, **params)) for d in dirs])
 
     issues_in_dir = len(Issue.search_by_directory(tutil.SQ, project=tutil.LIVE_PROJECT, directory="src/cli", **params))

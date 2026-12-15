@@ -27,6 +27,6 @@ poetry.toml
 !test/files/*
 .sonar/
 test/gen/
-!src/sonar/cli/sonar-config.schema.json
-!src/sonar/cli/sonar-config.schema.yaml
+!src/cli/sonar-config.schema.json
+!src/cli/sonar-config.schema.yaml
 !.github/workflows/*.yml

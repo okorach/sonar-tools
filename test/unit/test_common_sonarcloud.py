@@ -30,7 +30,7 @@ from sonar import organizations
 import credentials as creds
 
 import cli.options as opt
-from sonar.cli import config
+from cli import config
 
 CMD = "config.py"
 SC_OPTS = f"-{opt.URL_SHORT} https://sonarcloud.io -{opt.TOKEN_SHORT} {os.getenv('SONAR_TOKEN_SONARCLOUD')}"

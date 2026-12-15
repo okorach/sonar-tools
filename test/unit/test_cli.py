@@ -31,7 +31,7 @@ from sonar import errcodes
 import utilities as tutil
 from cli import options as opt
 from cli import findings_export, projects_cli as proj_cli, measures_export, housekeeper, loc, rules_cli
-from sonar.cli import audit, config
+from cli import audit, config
 import sonar.utilities as sutil
 
 

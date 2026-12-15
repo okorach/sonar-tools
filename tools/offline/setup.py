@@ -52,11 +52,13 @@ setuptools.setup(
             "audit/rules.json",
             "config.json",
             "api/*",
-            "cli/sonar-audit.properties",
-            "cli/sonar-config.schema.json",
-            "cli/sonar-config.schema.yaml",
-            "cli/sonar-maturity.properties",
-        ]
+        ],
+        "cli": [
+            "sonar-audit.properties",
+            "sonar-config.schema.json",
+            "sonar-config.schema.yaml",
+            "sonar-maturity.properties",
+        ],
     },
     install_requires=[
         "argparse",
@@ -73,7 +75,7 @@ setuptools.setup(
     ],
     entry_points={
         "console_scripts": [
-            "sonar-audit = sonar.cli.audit:main",
+            "sonar-audit = cli.audit:main",
             "sonar-projects-export = cli.projects_export:main",
             "sonar-projects-import = cli.projects_import:main",
             "sonar-projects = cli.projects_cli:main",
@@ -84,10 +86,10 @@ setuptools.setup(
             "sonar-issues-export = cli.findings_export:main",
             "sonar-findings-export = cli.findings_export:main",
             "sonar-loc = cli.loc:main",
-            "sonar-config = sonar.cli.config:main",
+            "sonar-config = cli.config:main",
             "sonar-rules = cli.rules_cli:main",
-            "sonar-misra = sonar.cli.misra:main",
-            "sonar-maturity = sonar.cli.maturity:main",
+            "sonar-misra = cli.misra:main",
+            "sonar-maturity = cli.maturity:main",
             "support-audit = cli.support:main",
         ]
     },

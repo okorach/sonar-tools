@@ -52,8 +52,7 @@ Tests require running SonarQube instances with pre-provisioned test data. Test g
 ### Package Structure
 
 - **`src/sonar/`** - Core library: SonarQube object abstractions and API layer
-- **`src/cli/`** - CLI entry points for most commands (findings-export, housekeeper, projects, measures, etc.)
-- **`src/sonar/cli/`** - CLI entry points for audit, config, maturity, misra commands
+- **`src/cli/`** - CLI entry points for all commands (audit, config, maturity, misra, findings-export, housekeeper, projects, measures, etc.)
 - **`src/`** - Python packages (`sonar` and `cli`)
 - **`tools/`** - Executable build/lint/test/release scripts (shell, python, batch) and `offline/`
 - **`conf/`** - Linter configs, Dockerfiles, `sonar-project.properties`
@@ -94,7 +93,7 @@ Key classes inheriting from `SqObject`:
 
 ### Entry Points
 
-All CLI commands are defined in `pyproject.toml` under `[project.scripts]`. Each maps to a `main()` function (e.g., `sonar-audit` -> `sonar.cli.audit:main`, `sonar-findings-export` -> `cli.findings_export:main`).
+All CLI commands are defined in `pyproject.toml` under `[project.scripts]`. Each maps to a `main()` function (e.g., `sonar-audit` -> `cli.audit:main`, `sonar-findings-export` -> `cli.findings_export:main`).
 
 ### Test Structure
 

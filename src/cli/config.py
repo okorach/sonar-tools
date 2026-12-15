@@ -313,7 +313,7 @@ def validate_schema(file: str) -> dict[str, Any]:
             else:
                 cur_obj = cur_obj[path]
                 path_str += f".{path}"
-        schema_url = f"https://github.com/okorach/sonar-tools/blob/master/sonar/cli/sonar-config.schema.{fmt}"
+        schema_url = f"https://github.com/okorach/sonar-tools/blob/master/src/cli/sonar-config.schema.{fmt}"
         raise exceptions.SonarException(
             f"{fmt.upper()} file '{file}' does not respect the sonar-config {fmt.upper()} schema:\n"
             f"-> See schema at: {schema_url}\n"

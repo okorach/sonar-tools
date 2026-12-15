@@ -30,7 +30,7 @@ import pytest
 import utilities as tutil
 from sonar import errcodes as e
 import cli.options as opt
-from sonar.cli import audit, maturity
+from cli import audit, maturity
 
 CMD_ONLY = "sonar-audit.py"
 CMD = f"{CMD_ONLY} {tutil.SQS_OPTS}"

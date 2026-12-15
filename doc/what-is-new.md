@@ -64,7 +64,7 @@ See: https://github.com/okorach/sonar-tools/issues?q=is%3Aissue%20state%3Aclosed
 * `sonar-config`:
   - The export/import format has been vastly redefined. Import with the previous format will be rejected
     but a format conversion tool is provided
-  - A [JSON schema](https://github.com/okorach/sonar-tools/blob/master/sonar/cli/sonar-config.schema.json) is available that defines the export/import format
+  - A [JSON schema](https://github.com/okorach/sonar-tools/blob/master/src/cli/sonar-config.schema.json) is available that defines the export/import format
   - Several improvements in export/import: New config elements are exported and imported (webhooks, MQR qualities
     new settings, and more...)
 * `sonar-housekeeper`:

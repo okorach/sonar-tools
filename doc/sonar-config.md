@@ -12,7 +12,7 @@ Starting with version 3.18, both JSON and YAML format can be used for export, bu
 
 ## `sonar-config` file format
 
-Starting from `sonar-config` 3.17.1, a JSON schema file that describes the expected format is provided. See [sonar-config JSON schema](https://github.com/okorach/sonar-tools/blob/master/sonar/cli/sonar-config.schema.json).
+Starting from `sonar-config` 3.17.1, a JSON schema file that describes the expected format is provided. See [sonar-config JSON schema](https://github.com/okorach/sonar-tools/blob/master/src/cli/sonar-config.schema.json).
 Adherence to the schema is verified before importing a configuration.
 
 ## Format change with `sonar-config` 3.17.1

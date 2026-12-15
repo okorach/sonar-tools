@@ -1,5 +1,5 @@
 $schema: https://json-schema.org/draft/2020-12/schema
-$id: https://raw.githubusercontent.com/okorach/sonar-tools/master/sonar/cli/sonar-config.schema.yaml
+$id: https://raw.githubusercontent.com/okorach/sonar-tools/master/src/cli/sonar-config.schema.yaml
 title: sonar-config schema
 description: YAML schema for SonarQube sonar-config configuration export/import tool
 type: object

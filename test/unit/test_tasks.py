@@ -88,7 +88,7 @@ def test_no_scanner_context() -> None:
 
 def _load_suspicious_exclusions_settings() -> tuple[list[str], list[str]]:
     """Loads the default suspicious exclusions patterns and exceptions the way sonar-audit does"""
-    with open(pathlib.Path(tasks.__file__).parent / "cli" / "sonar-audit.properties", encoding="utf-8") as fp:
+    with open(pathlib.Path(tasks.__file__).parent.parent / "cli" / "sonar-audit.properties", encoding="utf-8") as fp:
         props = jprops.load_properties(fp)
     return (
         util.csv_to_list(props["audit.projects.suspiciousExclusionsPatterns"]),

@@ -25,7 +25,7 @@ from collections.abc import Generator
 import utilities as tutil
 from sonar import errcodes as e
 
-from sonar.cli import maturity
+from cli import maturity
 import cli.options as opt
 
 CLI = "sonar-maturity.py"

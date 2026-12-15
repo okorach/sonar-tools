@@ -26,7 +26,7 @@ import pytest
 import utilities as tutil
 from sonar import errcodes as e
 from sonar.util import constants as c
-from sonar.cli import misra
+from cli import misra
 import cli.options as opt
 
 

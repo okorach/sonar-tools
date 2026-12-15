@@ -27,7 +27,7 @@ from collections.abc import Generator
 import utilities as tutil
 from sonar import errcodes as e
 import cli.options as opt
-from sonar.cli import audit
+from cli import audit
 
 CMD = f"sonar-audit.py {tutil.SQS_OPTS}"
 
