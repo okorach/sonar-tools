@@ -15,6 +15,7 @@ tmp/
 *.yaml
 *.yml
 .venv/
+poetry.toml
 .DS_Store
 !sonar/api/*.json
 !.claude/settings.json
