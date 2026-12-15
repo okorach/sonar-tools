@@ -215,3 +215,45 @@ def test_never_exceeds_max_calls_with_many_threads() -> None:
     for i, t0 in enumerate(stamps):
         in_window = sum(1 for t in stamps[i:] if t < t0 + check_window)
         assert in_window <= max_calls, f"{in_window} calls in {check_window}s starting at index {i}"
+
+
+def _page_size_requests(statuses: list[int]) -> MagicMock:
+    request = MagicMock(side_effect=[_response(s) for s in statuses])
+    request.__name__ = "get"
+    return request
+
+
+@patch.object(rate_limiter.RateLimiter, "acquire")
+def test_5xx_reduces_page_size_until_success(_acq: MagicMock) -> None:
+    """HTTP 502 with ps=500 is retried with page sizes 200, 100 then 50. The reduced size is kept for next requests"""
+    endpoint = platform.Platform(url="https://sonarcloud.io", token="fake", org="myorg")
+    request = _page_size_requests([502, 500, 503, 200])
+    r = endpoint._Platform__run_request(request, "issues/search", {"ps": 500, "p": 1})
+    assert r.status_code == 200  # noqa: PLR2004
+    assert [c.kwargs["params"]["ps"] for c in request.call_args_list] == [500, 200, 100, 50]
+    request = _page_size_requests([200])
+    endpoint._Platform__run_request(request, "projects/search", {"ps": 500, "pageSize": 500})
+    assert request.call_args.kwargs["params"]["ps"] == 50  # noqa: PLR2004
+    assert request.call_args.kwargs["params"]["pageSize"] == 50  # noqa: PLR2004
+
+
+@patch.object(rate_limiter.RateLimiter, "acquire")
+def test_5xx_at_smallest_page_size_is_final(_acq: MagicMock) -> None:
+    """HTTP 5xx persisting down to a page size of 50 is a final error, with no more retry"""
+    endpoint = platform.Platform(url="https://sonarcloud.io", token="fake", org="myorg")
+    request = MagicMock(return_value=_response(502))
+    request.__name__ = "get"
+    with pytest.raises(exceptions.SonarException):
+        endpoint._Platform__run_request(request, "issues/search", {"ps": 500})
+    assert request.call_count == 4  # noqa: PLR2004
+
+
+@patch.object(rate_limiter.RateLimiter, "acquire")
+def test_5xx_without_page_size_is_not_retried(_acq: MagicMock) -> None:
+    """HTTP 5xx on an API call without page size is not retried"""
+    endpoint = platform.Platform(url="https://sonarcloud.io", token="fake", org="myorg")
+    request = MagicMock(return_value=_response(500))
+    request.__name__ = "get"
+    with pytest.raises(exceptions.SonarException):
+        endpoint._Platform__run_request(request, "system/health")
+    assert request.call_count == 1

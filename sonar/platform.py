@@ -62,6 +62,25 @@ _SERVER_ID_KEY = "Server ID"
 
 _UNAUTH_APIS = {"/api/server/version"}
 
+# Successive page sizes tried when an API call fails with a 5xx error (eg a reverse proxy not coping with large payloads)
+_REDUCED_PAGE_SIZES = (200, 100, 50)
+_PAGE_SIZE_PARAMS = ("ps", "pageSize")
+
+
+def _smaller_page_size(current: int) -> Optional[int]:
+    """Returns the next smaller page size to try after a 5xx error, or None if the smallest one was already used"""
+    return next((size for size in _REDUCED_PAGE_SIZES if size < current), None)
+
+
+def _current_page_size(params: Any) -> Optional[int]:
+    """Returns the page size of request params if there is one"""
+    if not isinstance(params, dict):
+        return None
+    try:
+        return next((int(params[k]) for k in _PAGE_SIZE_PARAMS if k in params), None)
+    except (TypeError, ValueError):
+        return None
+
 
 class Platform(object):
     """Abstraction of the SonarQube "platform" concept"""
@@ -101,6 +120,7 @@ class Platform(object):
         self.__global_nav: ApiPayload = None
         self._server_id: Optional[str] = None
         self._permissions: Optional[object] = None
+        self._max_page_size: Optional[int] = None  #: Page size cap, lowered dynamically when large pages result in HTTP 5xx errors
         self.http_timeout = int(http_timeout)
         if org and not sutil.is_sonarcloud_url(self.local_url):
             raise exceptions.SonarException(f"Organization should not be provided for non-SonarCloud instance {self.local_url}", errcodes.ARGS_ERROR)
@@ -279,6 +299,8 @@ class Platform(object):
             params = {k: str(v).lower() if isinstance(v, bool) else v for k, v in params.items()}
         elif isinstance(params, (list, tuple)):
             params = [(v[0], str(v[1]).lower() if isinstance(v[1], bool) else v[1]) for v in params]
+        if isinstance(params, dict) and self._max_page_size is not None:
+            params = self.__cap_page_size(params, self._max_page_size)
         with_org = kwargs.pop("with_organization", False) and self.is_sonarcloud()
         credentials = None
         if api not in _UNAUTH_APIS:
@@ -326,6 +348,9 @@ class Platform(object):
                     log.warning("HTTP 429 Too Many Requests on %s, pausing API calls %ds (retry %d)", api, delay, nb_429)
                     limiter.pause(delay)
                     retry = True
+                elif r.status_code >= HTTPStatus.INTERNAL_SERVER_ERROR and (new_ps := self.__reduce_page_size(api, params)) is not None:
+                    params = self.__cap_page_size(params, new_ps)
+                    retry = True
             r.raise_for_status()
         except HTTPError as e:
             code = r.status_code
@@ -365,6 +390,21 @@ class Platform(object):
         except ConnectionError as e:
             sutil.handle_error(e, "")
         return r
+
+    @staticmethod
+    def __cap_page_size(params: dict[str, Any], max_size: int) -> dict[str, Any]:
+        """Returns request params with the page size limited to max_size"""
+        return {k: (min(int(v), max_size) if k in _PAGE_SIZE_PARAMS else v) for k, v in params.items()}
+
+    def __reduce_page_size(self, api: str, params: Any) -> Optional[int]:
+        """After an HTTP 5xx, returns the smaller page size to retry with, and remembers it for subsequent requests.
+        Returns None if the request has no page size, or if the smallest page size was already used (final error)
+        """
+        if (current := _current_page_size(params)) is None or (new_size := _smaller_page_size(current)) is None:
+            return None
+        log.warning("HTTP 5xx error on %s with page size %d, retrying with page size %d", api, current, new_size)
+        self._max_page_size = min(new_size, self._max_page_size or new_size)
+        return new_size
 
     def get_paginated(self, api: str, return_field: str, **kwargs: str) -> ObjectJsonRepr:
         """Returns all pages of a paginated API"""
