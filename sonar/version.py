@@ -20,4 +20,4 @@
 
 """sonar-tools project version"""
 
-PACKAGE_VERSION = "3.22"
+PACKAGE_VERSION = "3.23"
