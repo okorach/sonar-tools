@@ -40,6 +40,8 @@ from sonar import utilities as util
 from sonar import platform
 import cli.options as opt
 
+MOCK = False  #: Set by conftest when running with --mock, against a fake SonarQube
+FAKE = None  #: The fake SonarQube if MOCK
 TEST_LOGFILE = "pytest.log"
 LOGGER_COUNT = 0
 FILES_ROOT = "test/files/"

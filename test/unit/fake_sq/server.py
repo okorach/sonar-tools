@@ -72,6 +72,13 @@ class Route:
 
 
 ROUTES: dict[tuple[str, str], Route] = {}
+SEEDERS: list[Callable[[FakeSonarQube], None]] = []
+
+
+def seeder(func: Callable[[FakeSonarQube], None]) -> Callable[[FakeSonarQube], None]:
+    """Decorator registering a function that populates a new fake with its initial data (depending on its profile)"""
+    SEEDERS.append(func)
+    return func
 
 
 def route(
@@ -123,6 +130,17 @@ class Store:
     settings: dict[str, str] = field(default_factory=dict)
     users: dict[str, dict[str, Any]] = field(default_factory=lambda: {"admin": {"login": "admin", "name": "Administrator", "isLoggedIn": True}})
     tokens: set[str] = field(default_factory=lambda: {"fake-admin-token"})
+    quality_gates: dict[str, dict[str, Any]] = field(default_factory=dict)  #: by name
+    quality_profiles: dict[str, dict[str, Any]] = field(default_factory=dict)  #: by key
+    languages: dict[str, str] = field(default_factory=dict)  #: language key -> name
+    permissions: dict[str, dict[str, set[str]]] = field(default_factory=dict)  #: "<kind>:<object>" -> {"users": {...}, "groups": {...}}
+    mqr_mode: str = "MQR"
+    counter: int = 0  #: to generate unique ids
+
+    def next_id(self) -> int:
+        """Returns a new unique id"""
+        self.counter += 1
+        return self.counter
 
 
 class FakeSonarQube:
@@ -132,6 +150,8 @@ class FakeSonarQube:
         self.profile: Profile = PROFILES[profile] if isinstance(profile, str) else profile
         self.store = Store()
         self.requests: list[Request] = []  #: Every request received, in order, for tests to assert on
+        for seed in SEEDERS:
+            seed(self)
 
     @property
     def url(self) -> str:

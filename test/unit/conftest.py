@@ -50,11 +50,37 @@ if TYPE_CHECKING:
 def pytest_addoption(parser: pytest.Parser) -> None:
     """Add command line options to pytest"""
     parser.addoption("--platform", default="latest", help="SonarQube platform target")
+    parser.addoption("--mock", action="store_true", default=False, help="Run against a fake SonarQube (see fake_sq/README.md), no instance needed")
+
+
+_MOCK_STACK = contextlib.ExitStack()
 
 
 def pytest_configure(config: pytest.Config) -> None:
-    """Configure pytest"""
+    """Configure pytest. With --mock, tutil.SQ and tutil.TEST_SQ are fake SonarQube Servers of the --platform profile"""
     os.environ["SONAR_TEST_PLATFORM"] = config.getoption("--platform")
+    config.addinivalue_line("markers", "live_only: test that needs a real SonarQube instance, skipped with --mock")
+    if config.getoption("--mock"):
+        fake = FakeSonarQube(PROFILES[config.getoption("--platform")] if config.getoption("--platform") in PROFILES else "latest")
+        _MOCK_STACK.enter_context(install(fake))
+        tutil.FAKE = fake
+        tutil.MOCK = True
+        for name in ("SQ", "TEST_SQ"):
+            tutil._PLATFORMS[name] = lambda: platform.Platform(url=fake.url, token=fake.token)
+
+
+def pytest_unconfigure(config: pytest.Config) -> None:
+    """Uninstalls the fake SonarQube"""
+    _MOCK_STACK.close()
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """With --mock, skips the tests that can only run against a real instance"""
+    if config.getoption("--mock"):
+        skip = pytest.mark.skip(reason="needs a real SonarQube instance (--mock)")
+        for item in items:
+            if "live_only" in item.keywords:
+                item.add_marker(skip)
 
 
 TEMP_FILE_ROOT = f"temp.{os.getpid()}"
