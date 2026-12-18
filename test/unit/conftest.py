@@ -29,6 +29,9 @@ import contextlib
 import pytest
 
 import utilities as tutil
+from fake_sq import PROFILES, FakeSonarQube, install
+from sonar import platform
+from sonar.util import sonar_cache
 from sonar import exceptions
 import sonar.util.constants as c
 from sonar.qualitygates import QualityGate
@@ -79,6 +82,23 @@ def run_around_tests() -> Generator[None]:
     # Restore the URL that some tests change, without connecting to the platform if no test used it
     if "TEST_SQ" in vars(tutil):
         tutil.TEST_SQ.local_url = tutil.LATEST_TEST
+
+
+@pytest.fixture()
+def fake_sq() -> Generator[FakeSonarQube]:
+    """A fake SonarQube Server of the profile chosen with --platform (latest if that platform has no fake profile),
+    installed in place of the network, so tests need no SonarQube instance"""
+    fake = FakeSonarQube(PROFILES[os.environ.get("SONAR_TEST_PLATFORM", "latest")] if os.environ.get("SONAR_TEST_PLATFORM") in PROFILES else "latest")
+    sonar_cache.clear()
+    with install(fake):
+        yield fake
+    sonar_cache.clear()
+
+
+@pytest.fixture()
+def fake_platform(fake_sq: FakeSonarQube) -> platform.Platform:
+    """A sonar.platform.Platform connected to the fake SonarQube"""
+    return platform.Platform(url=fake_sq.url, token=fake_sq.token)
 
 
 @pytest.fixture()
