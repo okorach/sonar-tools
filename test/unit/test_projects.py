@@ -102,18 +102,21 @@ def test_audit_disabled() -> None:
     assert len(projects.audit(tutil.SQ, {"audit.projects": False})) == 0
 
 
+@pytest.mark.live_only  # needs analysis revision data, not faked yet
 def test_revision() -> None:
     """test_revision"""
     proj = Project.get_object(endpoint=tutil.SQ, key=tutil.LIVE_PROJECT)
     assert len(proj.revision()) > 8
 
 
+@pytest.mark.live_only  # needs the project_dump API, not faked yet
 def test_export_async() -> None:
     """test_export_async"""
     proj = Project.get_object(endpoint=tutil.SQ, key=tutil.LIVE_PROJECT)
     assert proj.export_zip(asynchronous=True) == ("ASYNC_SUCCESS", None)
 
 
+@pytest.mark.live_only  # needs the project_dump API, not faked yet
 def test_export_sync() -> None:
     """test_export_sync"""
     proj = Project.get_object(endpoint=tutil.SQ, key=tutil.LIVE_PROJECT)
@@ -121,6 +124,7 @@ def test_export_sync() -> None:
     assert res == "SUCCESS"
 
 
+@pytest.mark.live_only  # needs the project_dump API, not faked yet
 def test_import_async() -> None:
     """test_import_async"""
     proj = Project.get_object(endpoint=tutil.SQ, key=tutil.PROJECT_1)
@@ -141,6 +145,7 @@ def test_import_sync() -> None:
         assert proj.import_zip(asynchronous=False).startswith("FAILED")
 
 
+@pytest.mark.live_only  # needs the project_dump API, not faked yet
 def test_import_no_zip(get_test_project: Generator[Project]) -> None:
     """test_import_no_zip"""
     if tutil.SQ.edition() == c.CE:
@@ -159,6 +164,7 @@ def test_monorepo() -> None:
     assert not proj.is_part_of_monorepo()
 
 
+@pytest.mark.live_only  # needs the issues API (#2514), not faked yet
 def test_get_findings() -> None:
     """test_get_findings"""
     proj = Project.get_object(endpoint=tutil.SQ, key=tutil.LIVE_PROJECT)
@@ -176,6 +182,7 @@ def test_get_findings() -> None:
     assert len(findings) == 0
 
 
+@pytest.mark.live_only  # needs the issues API (#2514), not faked yet
 def test_count_third_party_issues() -> None:
     """test_count_third_party_issues"""
     proj = Project.get_object(endpoint=tutil.SQ, key="creedengo-issues")
@@ -194,6 +201,7 @@ def test_webhooks() -> None:
     assert len(proj.webhooks()) == 0
 
 
+@pytest.mark.live_only  # needs the analyses history data, not faked yet
 def test_versions() -> None:
     """test_versions"""
     proj = Project.get_object(endpoint=tutil.SQ, key=tutil.LIVE_PROJECT)
@@ -233,6 +241,7 @@ def test_exists() -> None:
     assert not Project.exists(endpoint=tutil.SQ, key="non-existing")
 
 
+@pytest.mark.live_only  # needs a DevOps-bound demo project, not faked yet
 def test_binding() -> None:
     """test_binding"""
     if tutil.SQ.edition() == c.CE:
@@ -246,6 +255,7 @@ def test_binding() -> None:
     assert proj.binding_key() is None
 
 
+@pytest.mark.live_only  # needs the project_dump API, not faked yet
 def test_export_wrong_key(get_test_project: Generator[Project]) -> None:
     """test_export_wrong_key"""
     proj = get_test_project
@@ -256,6 +266,7 @@ def test_export_wrong_key(get_test_project: Generator[Project]) -> None:
         proj.export_zip(asynchronous=False)
 
 
+@pytest.mark.live_only  # needs the project_dump API, not faked yet
 def test_import_wrong_key(get_test_project: Generator[Project]) -> None:
     """test_import_wrong_key"""
     proj = get_test_project
@@ -359,6 +370,7 @@ def test_set_quality_profile(get_test_project: Generator[Project], get_test_qp: 
         proj.set_quality_profile(language="py", quality_profile=new_qp.name)
 
 
+@pytest.mark.live_only  # needs pull requests data, not faked yet
 def test_branch_and_pr() -> None:
     """test_branch_and_pr"""
     if tutil.SQ.edition() == c.CE:
@@ -378,6 +390,7 @@ def test_audit_languages(get_test_project: Generator[Project]) -> None:
     assert proj.audit_languages({"audit.projects.utilityLocs": True}) == []
 
 
+@pytest.mark.live_only  # needs the project permissions API (#2515), not faked yet
 def test_set_permissions(get_test_project: Generator[Project]) -> None:
     """test_set_permissions"""
     proj = get_test_project
@@ -408,6 +421,7 @@ def test_import_zips() -> None:
     Project.get_object(tutil.SQ, "non-existing").delete()
 
 
+@pytest.mark.live_only  # needs the project_dump API, not faked yet
 def test_export_zips() -> None:
     """test_import_zips"""
     PROJ_WITH_NO_LOC = "project-without-analyses"

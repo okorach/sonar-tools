@@ -499,3 +499,15 @@ def json_field_date(json_file: str, field: str, allow_null: bool = True) -> bool
 def json_field_url(json_file: str, field: str, allow_null: bool = False) -> bool:
     """return whether a JSON field is and URL"""
     return json_field_condition(json_file, field, is_url, allow_null)
+
+
+def use_mock(fake: Any, fake_test: Any) -> None:
+    """Points the test constants (platforms, token, CLI options) to fake SonarQube servers (see fake_sq)"""
+    global MOCK, FAKE, STD_OPTS, SQS_OPTS, TEST_OPTS, SQS_TEST_OPTS  # noqa: PLW0603
+    MOCK, FAKE = True, fake
+    creds.TARGET_TOKEN = fake.token
+    os.environ["SONAR_TOKEN_TEST_ADMIN_USER"] = fake_test.token
+    STD_OPTS = [f"-{opt.URL_SHORT}", creds.TARGET_PLATFORM, f"-{opt.TOKEN_SHORT}", creds.TARGET_TOKEN]
+    SQS_OPTS = " ".join(STD_OPTS)
+    TEST_OPTS = [f"-{opt.URL_SHORT}", LATEST_TEST, f"-{opt.TOKEN_SHORT}", fake_test.token]
+    SQS_TEST_OPTS = " ".join(TEST_OPTS)

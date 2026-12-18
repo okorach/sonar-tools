@@ -23,11 +23,13 @@
 from __future__ import annotations
 from typing import Optional, TYPE_CHECKING
 
+import dataclasses
 import os
 from typing import Union
 import contextlib
 import pytest
 
+import credentials
 import utilities as tutil
 from fake_sq import PROFILES, FakeSonarQube, install
 from sonar import platform
@@ -61,12 +63,12 @@ def pytest_configure(config: pytest.Config) -> None:
     os.environ["SONAR_TEST_PLATFORM"] = config.getoption("--platform")
     config.addinivalue_line("markers", "live_only: test that needs a real SonarQube instance, skipped with --mock")
     if config.getoption("--mock"):
-        fake = FakeSonarQube(PROFILES[config.getoption("--platform")] if config.getoption("--platform") in PROFILES else "latest")
-        _MOCK_STACK.enter_context(install(fake))
-        tutil.FAKE = fake
-        tutil.MOCK = True
-        for name in ("SQ", "TEST_SQ"):
-            tutil._PLATFORMS[name] = lambda: platform.Platform(url=fake.url, token=fake.token)
+        profile = PROFILES[config.getoption("--platform")] if config.getoption("--platform") in PROFILES else PROFILES["latest"]
+        # The fakes answer on the URLs the tests use for the main platform and for the "test" platform
+        fake = FakeSonarQube(dataclasses.replace(profile, url=credentials.TARGET_PLATFORM))
+        fake_test = FakeSonarQube(dataclasses.replace(PROFILES["latest"], url=tutil.LATEST_TEST))
+        _MOCK_STACK.enter_context(install(fake, fake_test))
+        tutil.use_mock(fake, fake_test)
 
 
 def pytest_unconfigure(config: pytest.Config) -> None:

@@ -140,7 +140,7 @@ class Store:
     user_tokens: dict[str, dict[str, dict[str, Any]]] = field(default_factory=dict)  #: login -> token name -> token
     webhooks: dict[str, dict[str, Any]] = field(default_factory=dict)  #: by key
     devops: dict[str, dict[str, Any]] = field(default_factory=dict)  #: DevOps platform definitions by key
-    tokens: set[str] = field(default_factory=lambda: {"fake-admin-token"})
+    tokens: set[str] = field(default_factory=lambda: {"squ_" + "0" * 36 + "1" * 4})  #: a valid SQS user token format (44 characters)
     quality_gates: dict[str, dict[str, Any]] = field(default_factory=dict)  #: by name
     quality_profiles: dict[str, dict[str, Any]] = field(default_factory=dict)  #: by key
     languages: dict[str, str] = field(default_factory=dict)  #: language key -> name
@@ -191,9 +191,9 @@ class FakeSonarQube:
         parts = urlsplit(url)
         query = dict(parse_qsl(parts.query))
         if isinstance(params, dict):
-            query |= {k: str(v) for k, v in params.items()}
+            query |= {k: str(v) for k, v in params.items() if v is not None}
         elif isinstance(params, (list, tuple)):
-            query |= {k: str(v) for k, v in params}
+            query |= {k: str(v) for k, v in params if v is not None}
         body = None
         if isinstance(data, (str, bytes)) and data:
             try:
@@ -201,7 +201,7 @@ class FakeSonarQube:
             except ValueError:
                 query |= dict(parse_qsl(data if isinstance(data, str) else data.decode("utf-8")))
         elif isinstance(data, dict):
-            query |= {k: str(v) for k, v in data.items()}
+            query |= {k: str(v) for k, v in data.items() if v is not None}
         authz = (headers or {}).get("Authorization", "")
         token = authz.removeprefix("Bearer ") if authz.startswith("Bearer ") else (auth[0] if auth else None)
         req = Request(method.upper(), parts.path, query, body, token)

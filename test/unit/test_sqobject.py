@@ -28,6 +28,7 @@ from sonar import projects, branches, exceptions
 import sonar.util.constants as c
 
 
+@pytest.mark.live_only  # needs portfolios (#2515), not faked yet
 def test_tag_portfolios(get_test_portfolio: callable) -> None:
     """test_tag_portfolios"""
     if tutil.SQ.edition() in (c.CE, c.DE):
