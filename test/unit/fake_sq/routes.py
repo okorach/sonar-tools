@@ -26,15 +26,16 @@ import itertools
 import math
 from typing import Any
 
-from .server import ApiError, FakeSonarQube, Request, route
+from .server import ApiError, FakeSonarQube, Request, route, seeder
 
 
-def paginate(req: Request, field_name: str, items: list[Any]) -> dict[str, Any]:
-    """Builds a SonarQube paginated answer (paging + items) from the p and ps parameters"""
-    page, size = int(req.params.get("p", 1)), int(req.params.get("ps", 100))
+def paginate(req: Request, field_name: str, items: list[Any], v2: bool = False) -> dict[str, Any]:
+    """Builds a SonarQube paginated answer (paging + items). API v1 uses p and ps, API v2 pageIndex and pageSize"""
+    page = int(req.params.get("pageIndex", req.params.get("p", 1)))
+    size = int(req.params.get("pageSize", req.params.get("ps", 100)))
     start = (page - 1) * size
     page_items = list(itertools.islice(items, start, start + size))
-    return {"paging": {"pageIndex": page, "pageSize": size, "total": len(items)}, field_name: page_items}
+    return {"page" if v2 else "paging": {"pageIndex": page, "pageSize": size, "total": len(items)}, field_name: page_items}
 
 
 def nbr_pages(req: Request, items: list[Any]) -> int:
@@ -80,7 +81,10 @@ def navigation_global(fake: FakeSonarQube, _: Request) -> dict[str, Any]:
 @route("GET", "/api/users/current")
 def users_current(fake: FakeSonarQube, _: Request) -> dict[str, Any]:
     """The user that owns the token"""
-    return fake.store.users["admin"] | {"permissions": {"global": ["admin"]}}
+    return {k: v for k, v in fake.store.users["admin"].items() if k not in ("groups", "scmAccounts")} | {
+        "isLoggedIn": True,
+        "permissions": {"global": ["admin"]},
+    }
 
 
 @route("GET", "/api/settings/values")
@@ -168,3 +172,10 @@ def clean_code_set_mode(fake: FakeSonarQube, req: Request) -> None:
 def settings_list_definitions(_: FakeSonarQube, __: Request) -> dict[str, Any]:
     """Setting definitions (none faked yet)"""
     return {"definitions": []}
+
+
+@seeder
+def seed_projects(fake: FakeSonarQube) -> None:
+    """The projects the tests expect to find"""
+    for key in ("okorach-oss_sonar-tools", "test:project1", "test:project2", "test:project3", "test:project4", "test:proyecto5", "TEST"):
+        fake.store.projects[key] = {"key": key, "name": key, "qualifier": "TRK", "visibility": "public"}

@@ -51,7 +51,7 @@ jobs:
         # No SonarQube instance needed: tests marked live_only are skipped (see test/unit/fake_sq/README.md)
         run: |
           poetry run coverage run --append --branch --source=. \
-            -m pytest --mock test/unit/test_qg.py test/unit/test_qp.py \
+            -m pytest --mock test/unit/test_qg.py test/unit/test_qp.py test/unit/test_users.py test/unit/test_groups.py test/unit/test_webhooks.py test/unit/test_devops.py test/unit/test_orgs.py test/unit/test_license_profiles.py \
             --junit-xml=build/xunit-results-mock.xml
           poetry run coverage xml -o build/coverage.xml
       - name: Run update center tests (non blocking)
