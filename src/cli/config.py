@@ -50,7 +50,6 @@ from sonar import (
 )
 from sonar.util import component_helper, misc, types
 from sonar.util import constants as c
-from sonar.util import misc as util
 from sonar.util import platform_helper as pfhelp
 from sonar.util import portfolio_helper as foliohelp
 from sonar.util import project_helper as pjhelp
@@ -157,12 +156,12 @@ def __normalize_json(json_data: dict[str, Any], remove_empty: bool = True, remov
     """Sorts a JSON file and optionally remove empty and none values"""
     sort_fields = {"users": "login", "groups": "name", "qualityGates": "name", "qualityProfiles": "language", "licenseProfiles": "name"}
     log.debug("Normalizing JSON - remove empty = %s, remove nones = %s", str(remove_empty), str(remove_none))
-    json_data = util.order_keys(json_data, *_SECTIONS_ORDER)
+    json_data = misc.order_keys(json_data, *_SECTIONS_ORDER)
     for key in [k for k in _SECTIONS_TO_SORT if k in json_data]:
         if isinstance(json_data[key], dict):
             json_data[key] = {k: json_data[key][k] for k in sorted(json_data[key])}
         else:
-            json_data[key] = util.sort_list_by_key(json_data[key], sort_fields.get(key, "key"))
+            json_data[key] = misc.sort_list_by_key(json_data[key], sort_fields.get(key, "key"))
     return json_data
 
 
@@ -172,17 +171,17 @@ def __normalize_file(file: str, format: str) -> bool:
     :param str format: File format (json or yaml)
     :return: whether normaizalization succeeded"""
     try:
-        with util.open_file(file, mode="r") as fd:
+        with misc.open_file(file, mode="r") as fd:
             json_data = json.loads(fd.read())
     except json.decoder.JSONDecodeError:
         log.warning("JSON Decode error while normalizing JSON file '%s', is file complete?", file)
         return False
     json_data = __normalize_json(json_data, remove_empty=False, remove_none=True)
-    with util.open_file(file, mode="w") as fd:
+    with misc.open_file(file, mode="w") as fd:
         if format == "yaml":
             print(yaml.dump(json_data, sort_keys=False), file=fd)
         else:
-            print(util.json_dump(json_data), file=fd)
+            print(misc.json_dump(json_data), file=fd)
     return True
 
 
@@ -211,10 +210,10 @@ def write_objects(queue: Queue[types.ObjectJsonRepr], fd: TextIO, object_type: s
             key = "" if isinstance(obj_json, list) else obj_json.get("key", obj_json.get("login", obj_json.get("name", "unknown")))
             log.debug("Writing %s key '%s'", object_type[:-1], key)
             if object_type in objects_exported_as_lists or object_type in objects_exported_as_whole:
-                print(f"{prefix}{util.json_dump(obj_json)}", end="", file=fd)
+                print(f"{prefix}{misc.json_dump(obj_json)}", end="", file=fd)
             else:
                 log.debug("Writing %s", object_type)
-                print(f"{prefix}{util.json_dump(obj_json)[2:-1]}", end="", file=fd)
+                print(f"{prefix}{misc.json_dump(obj_json)[2:-1]}", end="", file=fd)
             prefix = ",\n"
         queue.task_done()
     print("\n" + stop, file=fd, end="")
@@ -233,7 +232,7 @@ def export_config(endpoint: platform.Platform, what: list[str], **kwargs) -> Non
             "MODE": mode,
         }
     )
-    log.info("Exporting with settings: %s", util.json_dump(sutil.redact_tokens(export_settings)))
+    log.info("Exporting with settings: %s", misc.json_dump(sutil.redact_tokens(export_settings)))
     if (
         "projects" in what
         and kwargs[options.KEY_REGEXP]
@@ -246,7 +245,7 @@ def export_config(endpoint: platform.Platform, what: list[str], **kwargs) -> Non
 
     is_first = True
     write_q = Queue(maxsize=0)
-    with util.open_file(file, mode="w") as fd:
+    with misc.open_file(file, mode="w") as fd:
         print("{", file=fd)
         for what_item, call_data in _EXPORT_CALLS.items():
             if what_item not in what:
@@ -263,7 +262,8 @@ def export_config(endpoint: platform.Platform, what: list[str], **kwargs) -> Non
                 func(endpoint, export_settings=export_settings, key_list=kwargs[options.KEY_REGEXP], write_q=write_q)
             except exceptions.UnsupportedOperation as e:
                 log.warning(e.message)
-                write_q and write_q.put(sutil.WRITE_END)
+                if write_q:
+                    write_q.put(sutil.WRITE_END)
             write_q.join()
         print("\n}", file=fd)
 
@@ -381,13 +381,13 @@ def convert_json_file(from_file: str, to_file: Optional[str]) -> None:
     """Converts a sonar-config report from the old to the new JSON format"""
     with open(from_file, encoding="utf-8") as fd:
         new_json = convert_json(json.loads(fd.read()))
-    with util.open_file(to_file) as fd:
-        print(util.json_dump(new_json), file=fd)
+    with misc.open_file(to_file) as fd:
+        print(misc.json_dump(new_json), file=fd)
 
 
 def main() -> None:
     """Main entry point for sonar-config"""
-    start_time = util.start_clock()
+    start_time = misc.start_clock()
     try:
         kwargs = sutil.convert_args(__parse_args("Extract SonarQube Server or Cloud platform configuration"))
         if kwargs[options.CONVERT_FROM] is not None:
@@ -409,7 +409,7 @@ def main() -> None:
         what = sutil.check_what(kwargs.pop(options.WHAT, None), WHAT_EVERYTHING, "exported or imported")
         if options.WHAT_PROFILES in what and options.WHAT_RULES not in what:
             what.append(options.WHAT_RULES)
-        kwargs[options.FORMAT] = util.deduct_format(kwargs[options.FORMAT], kwargs[options.REPORT_FILE], allowed_formats=("json", "yaml"))
+        kwargs[options.FORMAT] = misc.deduct_format(kwargs[options.FORMAT], kwargs[options.REPORT_FILE], allowed_formats=("json", "yaml"))
         if kwargs[options.EXPORT]:
             export_config(endpoint, what, **kwargs)
         elif kwargs[options.IMPORT]:

@@ -31,7 +31,7 @@ HEALTH_YELLOW = "YELLOW"
 HEALTH_RED = "RED"
 
 
-class DceNode(object):
+class DceNode(object):  # pylint: disable=too-few-public-methods
     """Abstraction of a DCE platform node"""
 
     def __init__(self, data: dict[str, any], sif: object) -> None:

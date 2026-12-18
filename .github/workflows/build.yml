@@ -57,9 +57,10 @@ jobs:
       - name: Run linters
         working-directory: .
         run: |
-          python -m pip install ruff pylint flake8
+          # Run in the poetry virtualenv so that pylint can resolve the project dependencies (jprops, yaml, jsonschema, termgraph...)
+          poetry run python -m pip install ruff pylint flake8
           chmod +x tools/run_linters.sh
-          tools/run_linters.sh
+          poetry run tools/run_linters.sh
       # - name: Cache SonarQube packages
       #  uses: actions/cache@v4
       #  with:

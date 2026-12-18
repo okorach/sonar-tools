@@ -68,11 +68,11 @@ def get_update_center_properties() -> Optional[dict[str, str]]:
     return _UPDATE_CENTER_PROPERTIES
 
 
-def get_release_date(version: tuple[int, ...]) -> Optional[datetime.date]:
+def get_release_date(release: tuple[int, ...]) -> Optional[datetime.date]:
     """Get the release date from a SonarQube Server or Community Build release
     :returns: The release date or None if not found"""
-    digits = 2 if len(version) == 3 and version[2] == 0 else min(len(version), 3)
-    formatted_release = ".".join(str(i) for i in version[:digits])
+    digits = 2 if len(release) == 3 and release[2] == 0 else min(len(release), 3)
+    formatted_release = ".".join(str(i) for i in release[:digits])
     str_date = get_update_center_properties().get(f"{formatted_release}.date", "")
     if str_date == "":
         log.info("Release date for SonarQube version %s not found in update center properties", formatted_release)

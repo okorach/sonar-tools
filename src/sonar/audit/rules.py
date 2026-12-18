@@ -22,6 +22,7 @@
 
 import enum
 import json
+import pathlib
 from typing import Optional
 
 import sonar.logging as log
@@ -204,7 +205,7 @@ class RuleConfigError(Exception):
         self.message = message
 
 
-class Rule(object):
+class Rule(object):  # pylint: disable=too-few-public-methods
     """Abstraction of the audit rule concept"""
 
     def __init__(self, rule_id: str, severity: str, rule_type: str, concerned_object: object, message: str) -> None:
@@ -226,7 +227,6 @@ def to_id(val: str) -> Optional[RuleId]:
 def load() -> None:
     """Load audit rules"""
     global __RULES
-    import pathlib
 
     log.info("Loading audit rules")
     path = pathlib.Path(__file__).parent

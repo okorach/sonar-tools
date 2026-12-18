@@ -304,10 +304,10 @@ def order_keys(original_dict: dict[str, Any], *key_order: str) -> dict[str, Any]
     return new_d | {k: original_dict[k] for k in original_dict if k not in new_d}
 
 
-def deduct_format(fmt: Optional[str], filename: Optional[str], allowed_formats: tuple[str, ...] = ("csv", "json")) -> str:
+def deduct_format(fmt: Optional[str], file: Optional[str], allowed_formats: tuple[str, ...] = ("csv", "json")) -> str:
     """Deducts output format from CLI format and filename"""
-    if fmt is None and filename is not None:
-        fmt = filename.split(".").pop(-1).lower()
+    if fmt is None and file is not None:
+        fmt = file.split(".").pop(-1).lower()
         if fmt == "yml":
             fmt = "yaml"
     if fmt not in allowed_formats:

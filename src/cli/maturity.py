@@ -25,7 +25,7 @@ import os
 import traceback
 from typing import Any
 
-from termgraph import Args, BarChart, Data
+from termgraph import Args, BarChart, Data  # pylint: disable=no-name-in-module
 
 import sonar.util.misc as util
 import sonar.utilities as sutil
@@ -197,21 +197,12 @@ def compute_project_pr_statistics(project_data: dict[str, Any], config: dict[str
 def compute_pr_statistics(data: dict[str, Any], config: dict[str, Any]) -> dict[str, Any]:
     """Computes statistics on pull request analyses"""
     total_prs = sum(len(d.get("pull_requests", {})) for d in data.values())
-    total_count_7_days_pass, total_count_7_days_fail = 0, 0
-    total_count_pass, total_count_fail, total_count_no_prs = 0, 0, 0
-    total_count_enforced, total_count_non_enforced = 0, 0
-    for proj_data in data.values():
-        count_7_days_pass, count_7_days_fail, count_pass, count_fail, count_no_prs = compute_project_pr_statistics(proj_data, config)
-        if count_no_prs == 0:
-            if count_7_days_fail == 0:
-                total_count_enforced += 1
-            else:
-                total_count_non_enforced += 1
-        total_count_7_days_pass += count_7_days_pass
-        total_count_7_days_fail += count_7_days_fail
-        total_count_pass += count_pass
-        total_count_fail += count_fail
-        total_count_no_prs += count_no_prs
+    stats = [compute_project_pr_statistics(proj_data, config) for proj_data in data.values()]
+    # Each stats item is (count_7_days_pass, count_7_days_fail, count_pass, count_fail, count_no_prs)
+    totals = [sum(col) for col in zip(*stats)] if stats else [0] * 5
+    total_count_7_days_pass, total_count_7_days_fail, total_count_pass, total_count_fail, total_count_no_prs = totals
+    total_count_enforced = sum(1 for s in stats if s[4] == 0 and s[1] == 0)
+    total_count_non_enforced = sum(1 for s in stats if s[4] == 0 and s[1] != 0)
 
     total_7_days = total_count_7_days_pass + total_count_7_days_fail
     return {
@@ -238,7 +229,7 @@ def compute_summary_qg(data: dict[str, Any]) -> dict[str, Any]:
     return summary_data
 
 
-def _count_prs(project_data: dict[str, Any], min_age: int = 7, *statuses: str) -> int:
+def _count_prs(project_data: dict[str, Any], min_age: int, *statuses: str) -> int:
     """Counts the number of failed PRs from PR stats"""
     pr_list = project_data.get("pull_requests", {}).values()
     return sum(1 for pr in pr_list if pr.get(AGE_KEY) > min_age and pr.get(QG) in statuses)
@@ -322,8 +313,7 @@ def compute_new_code_statistics(data: dict[str, Any], settings: dict[str, Any]) 
 
     segments = [int(s.strip()) for s in settings.get("projectLastAnalysisDaysThresholds", "1, 3, 7, 15, 30, 90, 180, 365").split(",")] + [10000]
     low_bound = -1
-    for i in range(len(segments)):
-        high_bound = segments[i]
+    for i, high_bound in enumerate(segments):
         if i + 1 < len(segments):
             key = f"between_{low_bound + 1}_and_{high_bound}_days"
             count = sum(1 for d in data_nc.values() if low_bound < d[NEW_CODE_DAYS_KEY] <= high_bound)
@@ -334,8 +324,7 @@ def compute_new_code_statistics(data: dict[str, Any], settings: dict[str, Any]) 
         low_bound = high_bound
     low_bound = -0.001
     segments = [0.05, 0.1, 0.2, 0.4, 0.7, 1.0]
-    for i in range(len(segments)):
-        high_bound = segments[i]
+    for i, high_bound in enumerate(segments):
         if i + 1 < len(segments):
             key = f"between_{int(low_bound * 100)}_and_{int(high_bound * 100)}_percent"
             count = sum(1 for d in data_nc.values() if d["lines"] != 0 and low_bound < d[NEW_CODE_LINES_KEY] / d["lines"] <= high_bound)
@@ -355,13 +344,13 @@ def compute_analysis_frequency_statistics(data: dict[str, Any], settings: dict[s
     thresholds = [s.strip() for s in settings.get("projectAnalysisMaturityThresholds", "0, 5, 20").split(",")]
     thresholds = util.convert_types(thresholds)
     summary = {f"not_analyzed_over_the_last_{recent_days}_days": sum(1 for p in data.values() if p[ANALYSES_ANY_BRANCH_KEY][days] == 0)}
-    for i in range(len(thresholds)):
+    for i, threshold in enumerate(thresholds):
         if i + 1 < len(thresholds):
-            i_min, i_max = thresholds[i], thresholds[i + 1]
-            key = f"between_{thresholds[i]}_and_{thresholds[i + 1]}_times_over_the_last_{recent_days}_days"
+            i_min, i_max = threshold, thresholds[i + 1]
+            key = f"between_{threshold}_and_{thresholds[i + 1]}_times_over_the_last_{recent_days}_days"
         else:
-            i_min, i_max = thresholds[i], 10000
-            key = f"more_than_{thresholds[i]}_times_over_the_last_{recent_days}_days"
+            i_min, i_max = threshold, 10000
+            key = f"more_than_{threshold}_times_over_the_last_{recent_days}_days"
         count = sum(1 for p in data.values() if i_min <= p[ANALYSES_ANY_BRANCH_KEY][days] < i_max)
         summary[key] = count
     return summary
@@ -498,6 +487,8 @@ def compute_global_maturity_level_statistics(data: dict[str, Any], gov_data: dic
 
 def draw_charts(data: dict[str, Any]) -> None:
     """Draws. bar charts from maturity data"""
+    # termgraph exports Data/Args lazily (module __getattr__), which pylint cannot infer
+    # pylint: disable=not-callable
     kv = {
         f"{ANALYSIS_MATURITY_KEY}_distribution": "Projects Analysis Maturity Distribution",
         f"{NEW_CODE_MATURITY_KEY}_distribution": "Projects New Code Maturity Distribution",
@@ -509,8 +500,8 @@ def draw_charts(data: dict[str, Any]) -> None:
         log.info("%s: %s", key, util.json_dump(data[key]))
         dataset[key] = Data([[v] for v in data[key].values()], [str(k) for k in data[key]])
 
-    for key in kv:
-        BarChart(dataset[key], Args(title=kv[key], width=80, format="{:.0f}")).draw()
+    for key, title in kv.items():
+        BarChart(dataset[key], Args(title=title, width=80, format="{:.0f}")).draw()
 
     chart_data = Data([[data["governance_maturity_level"]]], ["Governance maturity"])
     BarChart(chart_data, Args(title="Governance maturity", width=5, format="{:.0f}")).draw()

@@ -65,7 +65,7 @@ class Problem:
         return d
 
 
-def dump_report(
+def dump_report(  # pylint: disable=too-many-positional-arguments
     problems: list[Problem], file: str, server_id: Optional[str] = None, fmt: str = "csv", with_url: bool = False, separator: str = ","
 ) -> None:
     """Dumps to file a report about a list of problems

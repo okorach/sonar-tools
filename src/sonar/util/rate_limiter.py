@@ -39,7 +39,7 @@ PAUSE_JITTER = 2.0  # Max random extra wait (seconds) per caller when a pause en
 MIN_RETRY_AFTER = 1.0  # Lower bound, so that Retry-After: 0 does not trigger back-to-back retries
 
 
-class RateLimiter:
+class RateLimiter:  # pylint: disable=too-many-instance-attributes
     """Sliding window rate limiter shared by all threads.
 
     Proactive: once MAX_CALLS calls were made in the last WINDOW_SECONDS, new calls are blocked

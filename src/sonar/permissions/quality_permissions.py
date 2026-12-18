@@ -37,10 +37,12 @@ if TYPE_CHECKING:
 MAX_PERMS = 25
 
 
-class QualityPermissions(permissions.Permissions):
+class QualityPermissions(permissions.Permissions):  # pylint: disable=abstract-method
     """Abstractions of QP and QG permissions"""
 
-    def _post_api(self, api: str, set_field: str, perms_dict: JsonPermissions, **extra_params: str) -> bool:
+    def _post_api(  # pylint: disable=arguments-differ
+        self, api: str, set_field: str, perms_dict: JsonPermissions, **extra_params: str
+    ) -> bool:
         """Runs a post on QG or QP permissions"""
         if perms_dict is None:
             return True

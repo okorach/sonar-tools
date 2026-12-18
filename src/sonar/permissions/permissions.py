@@ -316,7 +316,9 @@ def normalize(perm_type: str | None) -> tuple[str]:
     return (perm_type,) if is_valid(perm_type) else PERMISSION_TYPES
 
 
-def apply_api(endpoint: object, api: str, ufield: str, uvalue: str, ofield: str, ovalue: str, perm_list: list[str]) -> None:
+def apply_api(  # pylint: disable=too-many-positional-arguments
+    endpoint: object, api: str, ufield: str, uvalue: str, ofield: str, ovalue: str, perm_list: list[str]
+) -> None:
     """:meta private:"""
     for p in perm_list:
         endpoint.post(api, params={ufield: uvalue, ofield: ovalue, "permission": p})
