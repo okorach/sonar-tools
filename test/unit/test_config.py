@@ -21,6 +21,7 @@
 
 """sonar-config tests"""
 
+import pytest
 from collections.abc import Generator
 
 import json
@@ -85,6 +86,7 @@ def test_config_export_partial_3(json_file: Generator[str]) -> None:
     assert __sections_present(json_config, what, config._SECTIONS_ORDER)
 
 
+@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_config_export_yaml(yaml_file: Generator[str]) -> None:
     """test_config_export_yaml"""
     assert tutil.run_cmd(config.main, f"{OPTS} --{opt.REPORT_FILE} {yaml_file}") == e.OK
@@ -121,6 +123,7 @@ def test_config_non_existing_project() -> None:
     assert tutil.run_cmd(config.main, f"{OPTS} -{opt.KEY_REGEXP_SHORT} bad_project") == e.WRONG_SEARCH_CRITERIA
 
 
+@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_config_dont_inline_lists(json_file: Generator[str]) -> None:
     """test_config_dont_inline_lists"""
     if tutil.SQ.is_sonarcloud():
@@ -157,6 +160,7 @@ def test_config_dont_inline_lists(json_file: Generator[str]) -> None:
         assert o["value"] is False
 
 
+@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_config_import_portfolios() -> None:
     """test_config_import_portfolios"""
     config_file = f"{tutil.FILES_ROOT}/config.json"
@@ -177,6 +181,7 @@ def test_config_import_portfolios() -> None:
     assert sorted(portfolio_list.keys()) == sorted([o["key"] for o in json_config])
 
 
+@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_config_import_apps() -> None:
     """test_config_import_apps"""
     config_file = f"{tutil.FILES_ROOT}/config.json"
@@ -234,6 +239,7 @@ def test_config_import_non_compliant_json() -> None:
         assert tutil.run_cmd(config.main, f"{CMD} {tutil.SQS_TEST_OPTS} --{opt.IMPORT} --{opt.REPORT_FILE} {config_file}") == e.SCHEMA_ERROR
 
 
+@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_config_import_compliant_json() -> None:
     """test_config_import_compliant_json"""
     config_file = f"{tutil.FILES_ROOT}/config.json"
@@ -267,6 +273,7 @@ def test_config_import_non_compliant_yaml() -> None:
         assert tutil.run_cmd(config.main, f"{CMD} {tutil.SQS_TEST_OPTS} --{opt.IMPORT} --{opt.REPORT_FILE} {config_file}") == e.SCHEMA_ERROR
 
 
+@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_config_import_compliant_yaml() -> None:
     """test_config_import_compliant_yaml"""
     config_file = f"{tutil.FILES_ROOT}/config.yaml"

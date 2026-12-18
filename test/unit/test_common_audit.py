@@ -52,6 +52,7 @@ def problems_present(csv_file: str, problems: list[tuple[str, str]]) -> bool:
     return len(unfound_problems) == 0
 
 
+@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_audit(csv_file: Generator[str]) -> None:
     """test_audit"""
     transient_errors = ("ERROR_IN_LOGS", "WARNING_IN_LOGS", "DEPRECATION_WARNINGS", "LATEST_PATCH_MISSING")
@@ -77,6 +78,7 @@ def test_audit(csv_file: Generator[str]) -> None:
     assert problems_present(csv_file, problems)
 
 
+@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_configure() -> None:
     """test_configure"""
     cmd_map = {

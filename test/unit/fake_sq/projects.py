@@ -453,14 +453,25 @@ def measures_component(fake: FakeSonarQube, req: Request) -> dict[str, Any]:
 # ----- New code period, AI code assurance, permissions, portfolios/applications -----
 
 
+def _nc_store(fake: FakeSonarQube, project: str | None) -> dict[str, Any]:
+    return fake.store.project_settings.setdefault(f"__nc__{project or ''}", {})
+
+
 @route("GET", "/api/new_code_periods/show")
 def new_code_periods_show(fake: FakeSonarQube, req: Request) -> dict[str, Any]:
-    """New code period of the platform, a project or a branch (the default PREVIOUS_VERSION, inherited)"""
-    data: dict[str, Any] = {"type": "PREVIOUS_VERSION", "inherited": True}
-    if "project" in req.params:
-        _proj(fake, req.params["project"])
-        data |= {"projectKey": req.params["project"], "branchKey": req.params.get("branch", "main")}
-    return data
+    """New code period of the platform, a project or a branch (the default PREVIOUS_VERSION, inherited below global level)"""
+    project, branch = req.params.get("project"), req.params.get("branch")
+    if project is None:
+        return _nc_store(fake, None).get("*", {"type": "PREVIOUS_VERSION"})
+    _proj(fake, project)
+    own = _nc_store(fake, project)
+    data = own.get(branch or "*") or ({} if branch else None) or _nc_store(fake, None).get("*", {"type": "PREVIOUS_VERSION"})
+    inherited = not (own.get(branch or "*"))
+    if not data:
+        data = own.get("*") or _nc_store(fake, None).get("*", {"type": "PREVIOUS_VERSION"})
+    if "value" in data:
+        data = data | {"effectiveValue": data["value"]}
+    return data | {"inherited": inherited, "projectKey": project, "branchKey": branch or "main"}
 
 
 @route("GET", "/api/new_code_periods/list")
@@ -472,8 +483,19 @@ def new_code_periods_list(fake: FakeSonarQube, req: Request) -> dict[str, Any]:
 
 @route("POST", "/api/new_code_periods/set")
 def new_code_periods_set(fake: FakeSonarQube, req: Request) -> None:
-    """Sets a new code period (accepted, not stored)"""
-    require(req, "type")
+    """Sets the new code period of the platform, a project or a branch"""
+    nc_type = require(req, "type")
+    project = req.params.get("project")
+    if project is not None:
+        _proj(fake, project)
+    data = {"type": nc_type} | ({"value": req.params["value"]} if "value" in req.params else {})
+    _nc_store(fake, project)[req.params.get("branch") or "*"] = data
+
+
+@route("POST", "/api/new_code_periods/unset")
+def new_code_periods_unset(fake: FakeSonarQube, req: Request) -> None:
+    """Unsets the new code period of a project or branch"""
+    _nc_store(fake, req.params.get("project")).pop(req.params.get("branch") or "*", None)
 
 
 @route("POST", "/api/project_branches/set_main", since=(10, 0, 0))

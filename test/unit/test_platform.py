@@ -63,6 +63,7 @@ def test_get_set_reset_settings() -> None:
     assert tutil.SQ.get_setting("sonar.exclusions") == []
 
 
+@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_import() -> None:
     with open(f"{tutil.FILES_ROOT}/config.json", encoding="utf-8") as f:
         json_config = json.load(f)
@@ -103,6 +104,7 @@ def test_normalize_api() -> None:
         assert phelp.normalize_api(input) == normalized_result
 
 
+@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_release_date() -> None:
     if tutil.SQ.is_sonarcloud():
         assert tutil.SQ.release_date() is None

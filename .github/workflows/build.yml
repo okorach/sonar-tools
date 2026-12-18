@@ -47,6 +47,8 @@ jobs:
                       test/unit/test_rate_limiter.py test/unit/test_suspicious_paths.py test/unit/test_common_misc.py test/unit/test_measures_export.py test/unit/test_fake_sq.py \
             --junit-xml=build/xunit-results.xml
           poetry run coverage xml -o build/coverage.xml
+      - name: Install time zone data (not provided by the runner for zoneinfo)
+        run: poetry run python -m pip install tzdata
       - name: Run tests against the fake SonarQube
         # No SonarQube instance needed: tests marked live_only are skipped (see test/unit/fake_sq/README.md)
         run: |
@@ -54,6 +56,7 @@ jobs:
             -m pytest --mock test/unit/test_qg.py test/unit/test_qp.py test/unit/test_users.py test/unit/test_groups.py test/unit/test_webhooks.py test/unit/test_devops.py test/unit/test_orgs.py test/unit/test_license_profiles.py \
             test/unit/test_branches.py test/unit/test_projects.py test/unit/test_tasks.py test/unit/test_measures.py test/unit/test_loc.py test/unit/test_project_export.py test/unit/test_sqobject.py \
             test/unit/test_issues.py test/unit/test_hotspots.py test/unit/test_findings.py test/unit/test_findings_sync.py test/unit/test_rules.py test/unit/test_languages.py \
+            test/unit/test_platform.py test/unit/test_settings.py test/unit/test_config.py test/unit/test_audit.py test/unit/test_apps.py test/unit/test_portfolios.py test/unit/test_portfolio_reference.py test/unit/test_misra.py test/unit/test_housekeeper.py test/unit/test_cli.py test/unit/test_cli_audit.py test/unit/test_cli_findings_export.py test/unit/test_cli_maturity.py test/unit/test_common_audit.py test/unit/test_common_sif.py test/unit/test_sif.py test/unit/test_api_mgr.py test/unit/test_dependency_risks.py test/unit/test_findings_refresh.py test/unit/test_hotspot_to_issue.py test/unit/test_lta.py test/unit/test_days_filters.py test/unit/test_utilities.py test/unit/test_update_center.py test/unit/test_logging.py test/unit/test_common_sonarcloud.py \
             --junit-xml=build/xunit-results-mock.xml
           poetry run coverage xml -o build/coverage.xml
       - name: Run update center tests (non blocking)

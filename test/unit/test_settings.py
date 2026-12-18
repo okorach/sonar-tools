@@ -113,6 +113,7 @@ def test_autodetect_ai() -> None:
     assert o.set(val)
 
 
+@pytest.mark.live_only  # SonarQube 9.9 behaviour of this setting is not faked (#2523)
 def test_mqr_mode() -> None:
     """test_mqr_mode"""
     if tutil.SQ.is_sonarcloud():
