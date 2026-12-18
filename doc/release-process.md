@@ -12,7 +12,7 @@ The workflow:
 3. Publishes the built distribution to PyPI using [PyPI Trusted Publishing](https://docs.pypi.org/trusted-publishers/) (OIDC via `pypa/gh-action-pypi-publish`). No PyPI API token is stored as a GitHub secret.
 
 To cut a PyPI release:
-1. Bump the `version` field in `pyproject.toml` (and `sonar/version.py` if applicable) and merge to `master`.
+1. Bump the `version` field in `pyproject.toml` (and `src/sonar/version.py` if applicable) and merge to `master`.
 2. Create a GitHub Release with a tag `v<version>` (e.g. `v3.22`) pointing at that commit.
 3. Publishing the release triggers the workflow automatically; progress and result are visible under the repo's **Actions** tab.
 
@@ -23,4 +23,4 @@ To cut a PyPI release:
 
 ## Docker Hub release (manual, unchanged)
 
-Docker Hub publishing and the final `twine`-based upload are still performed locally via `conf/release.sh`, which also pushes the `olivierkorach/sonar-tools` image to Docker Hub. This script is unaffected by the GitHub Actions PyPI pipeline above.
+Docker Hub publishing and the final `twine`-based upload are still performed locally via `tools/release.sh`, which also pushes the `olivierkorach/sonar-tools` image to Docker Hub. This script is unaffected by the GitHub Actions PyPI pipeline above.

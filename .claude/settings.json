@@ -6,7 +6,7 @@
       "Bash(pylint *)",
       "Bash(poetry check *)",
       "Bash(ruff format *)",
-      "Bash(conf/run_linters.sh*)",
+      "Bash(tools/run_linters.sh*)",
       "mcp__sonarqube__search_sonar_issues_in_projects",
       "mcp__sonarqube__get_project_quality_gate_status",
       "mcp__sonarqube__get_guidelines"

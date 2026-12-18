@@ -17,16 +17,16 @@ tmp/
 .venv/
 poetry.toml
 .DS_Store
-!sonar/api/*.json
+!src/sonar/api/*.json
 !.claude/settings.json
 
-!sonar/config.json
+!src/sonar/config.json
 !test/config.json
 !test/integration/sif*.json
 !.vscode/*.json
 !test/files/*
 .sonar/
 test/gen/
-!sonar/cli/sonar-config.schema.json
-!sonar/cli/sonar-config.schema.yaml
+!src/cli/sonar-config.schema.json
+!src/cli/sonar-config.schema.yaml
 !.github/workflows/*.yml

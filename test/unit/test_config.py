@@ -33,7 +33,7 @@ import sonar.util.constants as c
 import sonar.util.misc as util
 import credentials
 import cli.options as opt
-from sonar.cli import config
+from cli import config
 
 CMD = "config.py"
 OPTS = f"{CMD} {tutil.SQS_OPTS} -{opt.EXPORT_SHORT}"

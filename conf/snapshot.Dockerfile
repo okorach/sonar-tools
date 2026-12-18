@@ -21,12 +21,12 @@ ENV PATH="${VIRTUAL_ENV}/bin:${PATH}"
 
 WORKDIR /opt/sonar-tools
 
-COPY ./sonar sonar
+COPY ./src/sonar sonar
 COPY ./pyproject.toml .
-COPY ./cli cli
+COPY ./src/cli cli
 COPY ./README.md .
 COPY ./LICENSE .
-COPY ./sonar/audit sonar/audit
+COPY ./src/sonar/audit sonar/audit
 
 RUN pip install --upgrade pip \
 && pip install --no-cache-dir poetry \

@@ -1,6 +1,6 @@
 {
     "python.analysis.extraPaths": [
-        "${workspaceFolder}"
+        "${workspaceFolder}/src"
     ],
     "sonarlint.connectedMode.project": {
         "connectionId": "LATEST",
