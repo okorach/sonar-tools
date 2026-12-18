@@ -51,9 +51,10 @@ Tests require running SonarQube instances with pre-provisioned test data. Test g
 
 ### Package Structure
 
+Python packages (`sonar` and `cli`) live under `src/` (src layout; pytest uses `pythonpath = ["src"]`).
+
 - **`src/sonar/`** - Core library: SonarQube object abstractions and API layer
 - **`src/cli/`** - CLI entry points for all commands (audit, config, maturity, misra, findings-export, housekeeper, projects, measures, etc.)
-- **`src/`** - Python packages (`sonar` and `cli`)
 - **`tools/`** - Executable build/lint/test/release scripts (shell, python, batch) and `offline/`
 - **`conf/`** - Linter configs, Dockerfiles, `sonar-project.properties`
 - **`test/`** - Tests: `unit/` for unit tests, `gen/` for generated integration tests per SQ version
