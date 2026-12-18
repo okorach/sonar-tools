@@ -21,7 +21,6 @@
 
 import json
 import os
-import site
 from pathlib import Path
 from typing import Any, Union
 
@@ -32,8 +31,9 @@ from sonar.util import misc
 
 
 def get_install_root() -> Path:
-    """Returns the root install dir of the packages (site-packages)"""
-    return Path(site.getsitepackages()[0])
+    """Returns the root install dir of the packages, ie the directory that contains the sonar and cli packages
+    (site-packages for a regular install, src for an editable install)"""
+    return Path(__file__).resolve().parents[2]
 
 
 def _load_properties_file(file: Union[str, Path]) -> dict[str, Any]:
