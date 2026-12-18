@@ -54,6 +54,13 @@ _ALL_LANGUAGES = {
     "kubernetes": "Kubernetes",
     "azureresourcemanager": "AzureResourceManager",
     "secrets": "Secrets",
+    "apex": "Apex",
+    "abap": "ABAP",
+    "plsql": "PL/SQL",
+    "rpg": "RPG",
+    "cobol": "COBOL",
+    "vb": "Visual Basic",
+    "pli": "PL/I",
 }
 _PERCENT_ERROR = "error"
 

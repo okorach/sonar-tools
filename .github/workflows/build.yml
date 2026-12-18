@@ -53,6 +53,7 @@ jobs:
           poetry run coverage run --append --branch --source=. \
             -m pytest --mock test/unit/test_qg.py test/unit/test_qp.py test/unit/test_users.py test/unit/test_groups.py test/unit/test_webhooks.py test/unit/test_devops.py test/unit/test_orgs.py test/unit/test_license_profiles.py \
             test/unit/test_branches.py test/unit/test_projects.py test/unit/test_tasks.py test/unit/test_measures.py test/unit/test_loc.py test/unit/test_project_export.py test/unit/test_sqobject.py \
+            test/unit/test_issues.py test/unit/test_hotspots.py test/unit/test_findings.py test/unit/test_findings_sync.py test/unit/test_rules.py test/unit/test_languages.py \
             --junit-xml=build/xunit-results-mock.xml
           poetry run coverage xml -o build/coverage.xml
       - name: Run update center tests (non blocking)
