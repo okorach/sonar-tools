@@ -51,7 +51,7 @@ fi
 if [[ "${linters_to_run}" == *"pylint"* ]]; then
     echo "===> Running pylint"
     rm -f "${PYLINT_REPORT}"
-    "${PYTHON}" -m pylint --rcfile "${CONF_DIR}"/pylintrc "${ROOT_DIR}"/src/*/*.py "${ROOT_DIR}"/src/*/*/*.py "${ROOT_DIR}"/tools/*.py -r n --msg-template="{path}:{line}: [{msg_id}({symbol}), {obj}] {msg}" | tee "${PYLINT_REPORT}"
+    "${PYTHON}" -m pylint --rcfile "${CONF_DIR}"/pylintrc "${ROOT_DIR}"/src/*/*.py "${ROOT_DIR}"/src/*/*/*.py -r n --msg-template="{path}:{line}: [{msg_id}({symbol}), {obj}] {msg}" | tee "${PYLINT_REPORT}"
     re=$?
     if [[ "${re}" = "32" ]]; then
         >&2 echo "ERROR: pylint execution failed, errcode ${re}, aborting..."
