@@ -27,6 +27,7 @@ See fake_sq/README.md for how to extend it.
 from __future__ import annotations
 
 import json
+import re
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from http import HTTPStatus
@@ -59,6 +60,7 @@ class Request:
     params: dict[str, str]  #: query string and form parameters merged
     body: Any = None  #: parsed JSON body, if any
     token: Optional[str] = None
+    path_params: dict[str, str] = field(default_factory=dict)  #: values of the {placeholders} of a pattern route
 
 
 @dataclass
@@ -72,6 +74,7 @@ class Route:
 
 
 ROUTES: dict[tuple[str, str], Route] = {}
+PATTERN_ROUTES: list[tuple[str, re.Pattern[str], Route]] = []  #: routes whose path has {placeholders}
 SEEDERS: list[Callable[[FakeSonarQube], None]] = []
 
 
@@ -88,7 +91,11 @@ def route(
     SonarQube does for an unknown URL. The handler returns a dict/list (JSON), a str (text/plain) or None (empty 204)"""
 
     def decorator(func: Callable) -> Callable:
-        ROUTES[(method.upper(), path)] = Route(func, since, until, editions)
+        r = Route(func, since, until, editions)
+        if "{" in path:
+            PATTERN_ROUTES.append((method.upper(), re.compile("^" + re.sub(r"\{(\w+)\}", r"(?P<\1>[^/]+)", path) + "$"), r))
+        else:
+            ROUTES[(method.upper(), path)] = r
         return func
 
     return decorator
@@ -128,7 +135,11 @@ class Store:
 
     projects: dict[str, dict[str, Any]] = field(default_factory=dict)
     settings: dict[str, str] = field(default_factory=dict)
-    users: dict[str, dict[str, Any]] = field(default_factory=lambda: {"admin": {"login": "admin", "name": "Administrator", "isLoggedIn": True}})
+    users: dict[str, dict[str, Any]] = field(default_factory=dict)  #: by login
+    groups: dict[str, dict[str, Any]] = field(default_factory=dict)  #: by name
+    user_tokens: dict[str, dict[str, dict[str, Any]]] = field(default_factory=dict)  #: login -> token name -> token
+    webhooks: dict[str, dict[str, Any]] = field(default_factory=dict)  #: by key
+    devops: dict[str, dict[str, Any]] = field(default_factory=dict)  #: DevOps platform definitions by key
     tokens: set[str] = field(default_factory=lambda: {"fake-admin-token"})
     quality_gates: dict[str, dict[str, Any]] = field(default_factory=dict)  #: by name
     quality_profiles: dict[str, dict[str, Any]] = field(default_factory=dict)  #: by key
@@ -205,6 +216,11 @@ class FakeSonarQube:
         if req.path != "/api/server/version" and req.token not in self.store.tokens:
             raise ApiError(401, "Invalid token")
         r = ROUTES.get((req.method, req.path))
+        if r is None:
+            for method, pattern, candidate in PATTERN_ROUTES:
+                if method == req.method and (m := pattern.match(req.path)) and self._available(candidate):
+                    r, req.path_params = candidate, m.groupdict()
+                    break
         if r is None or not self._available(r):
             raise ApiError(404, f"Unknown url : {req.path}")
         result = r.handler(self, req)
