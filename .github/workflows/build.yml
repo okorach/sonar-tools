@@ -47,6 +47,8 @@ jobs:
                       test/unit/test_rate_limiter.py test/unit/test_suspicious_paths.py test/unit/test_common_misc.py test/unit/test_measures_export.py test/unit/test_fake_sq.py \
             --junit-xml=build/xunit-results.xml
           poetry run coverage xml -o build/coverage.xml
+      - name: Install time zone data (not provided by the runner for zoneinfo)
+        run: poetry run python -m pip install tzdata
       - name: Run tests against the fake SonarQube
         # No SonarQube instance needed: tests marked live_only are skipped (see test/unit/fake_sq/README.md)
         run: |
