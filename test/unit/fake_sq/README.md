@@ -38,3 +38,9 @@ def foo_search(fake, req):
 ## Add a platform profile
 
 Add a `Profile` to `PROFILES` in `fake_sq/profiles.py`. The name must match a `--platform` value.
+
+## Platform profiles and CI
+
+The profiles `99` (9.9.9), `20251` (2025.1.5), `20261` (2026.1.2), `latest` (2026.5.0) are Enterprise Edition and `cb` is the latest Community Build.
+Choose one with `pytest --mock --platform <profile>`. The `mock-tests` job of `.github/workflows/build.yml` runs the mock tests on every profile
+in parallel, with a 10 minute timeout. Coverage reported to SonarQube Cloud comes from the `latest` run of the `scan` job.
