@@ -22,6 +22,7 @@ To fake more APIs, register more handlers with @route in a module imported by __
 
 from __future__ import annotations
 
+import itertools
 import math
 from typing import Any
 
@@ -31,10 +32,9 @@ from .server import ApiError, FakeSonarQube, Request, route
 def paginate(req: Request, field_name: str, items: list[Any]) -> dict[str, Any]:
     """Builds a SonarQube paginated answer (paging + items) from the p and ps parameters"""
     page, size = int(req.params.get("p", 1)), int(req.params.get("ps", 100))
-    return {
-        "paging": {"pageIndex": page, "pageSize": size, "total": len(items)},
-        field_name: items[(page - 1) * size : page * size],
-    }
+    start = (page - 1) * size
+    page_items = list(itertools.islice(items, start, start + size))
+    return {"paging": {"pageIndex": page, "pageSize": size, "total": len(items)}, field_name: page_items}
 
 
 def nbr_pages(req: Request, items: list[Any]) -> int:
