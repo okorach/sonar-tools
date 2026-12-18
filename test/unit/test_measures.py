@@ -25,6 +25,7 @@ from collections.abc import Generator
 
 from datetime import datetime
 import utilities as tutil
+import pytest
 from sonar import errcodes as e, projects, measures
 import sonar.util.misc as util
 import sonar.util.constants as c
@@ -195,6 +196,7 @@ def test_specific_project_keys(csv_file: Generator[str]) -> None:
     assert tutil.csv_col_is_value(csv_file, "key", *projects)
 
 
+@pytest.mark.live_only  # needs applications (#2515), not faked yet
 def test_apps_measures(csv_file: Generator[str]) -> None:
     """test_apps_measures"""
     existing_key = "APP_TEST"
@@ -210,6 +212,7 @@ def test_apps_measures(csv_file: Generator[str]) -> None:
     assert tutil.csv_col_count_values(csv_file, "key", existing_key) > 1
 
 
+@pytest.mark.live_only  # needs portfolios (#2515), not faked yet
 def test_portfolios_measures(csv_file: Generator[str]) -> None:
     """test_portfolios_measures"""
     existing_key = "PORTFOLIO_ALL"
@@ -247,6 +250,7 @@ def test_option_apps(csv_file: Generator[str]) -> None:
     assert tutil.csv_col_is_value(csv_file, "type", "APPLICATION")
 
 
+@pytest.mark.live_only  # needs portfolios (#2515), not faked yet
 def test_option_portfolios(csv_file: Generator[str]) -> None:
     """Tests that using the --portfolios option works in the correct editions (EE and higher)"""
     cmd = f"{CMD} --{opt.REPORT_FILE} {csv_file} --{opt.PORTFOLIOS}"
@@ -258,6 +262,7 @@ def test_option_portfolios(csv_file: Generator[str]) -> None:
     assert tutil.csv_col_is_value(csv_file, "type", "PORTFOLIO")
 
 
+@pytest.mark.live_only  # needs the measures history API, not faked yet
 def test_history() -> None:
     """Tests that using the --history option works"""
     proj = projects.Project.get_object(tutil.SQ, tutil.LIVE_PROJECT)

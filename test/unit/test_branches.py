@@ -113,6 +113,7 @@ def test_set_as_main():
     projects.Project.CACHE.clear()
 
 
+@pytest.mark.live_only  # needs branch purge data, not faked yet
 def test_set_keep_as_inactive():
     """test_set_keep_as_inactive"""
     project = projects.Project.get_object(tutil.SQ, tutil.LIVE_PROJECT)
@@ -157,6 +158,7 @@ def test_rename():
     assert new_br.name == main_br_name
 
 
+@pytest.mark.live_only  # needs the issues API (#2514), not faked yet
 def test_get_findings():
     """test_get_findings"""
     project = projects.Project.get_object(tutil.SQ, tutil.LIVE_PROJECT)

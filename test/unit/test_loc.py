@@ -25,6 +25,7 @@ from collections.abc import Generator
 from datetime import datetime
 
 import utilities as tutil
+import pytest
 from sonar import errcodes as e
 import sonar.util.constants as c
 
@@ -133,6 +134,7 @@ def test_loc_project_with_all_options(csv_file: Generator[str]) -> None:
     assert tutil.csv_col_url(csv_file, "URL")
 
 
+@pytest.mark.live_only  # needs portfolios (#2515), not faked yet
 def test_loc_portfolios(csv_file: Generator[str]) -> None:
     """test_loc_portfolios"""
     cmd = f"{CMD} --{opt.REPORT_FILE} {csv_file} --{opt.PORTFOLIOS} --topLevelOnly --{opt.WITH_URL}"
@@ -160,6 +162,7 @@ def test_loc_branches(csv_file: Generator[str]) -> None:
     assert tutil.csv_col_match(csv_file, "branch", r"^(|[^\s]+)$")
 
 
+@pytest.mark.live_only  # needs pull requests data, not faked yet
 def test_loc_pull_requests(csv_file: Generator[str]) -> None:
     """test_loc_pull_requests"""
     cmd = f"{CMD} --{opt.REPORT_FILE} {csv_file} --{opt.PULL_REQUESTS} --{opt.WITH_TAGS}"
@@ -198,6 +201,7 @@ def test_loc_proj_all_options(csv_file: Generator[str]) -> None:
     assert not tutil.csv_col_all_empty(csv_file, "tags")
 
 
+@pytest.mark.live_only  # needs applications (#2515), not faked yet
 def test_loc_apps_all_options(csv_file: Generator[str]) -> None:
     """test_loc_apps_all_options"""
     cmd = f"{CMD} --{opt.REPORT_FILE} {csv_file} --apps {ALL_OPTIONS} --{opt.WITH_TAGS}"
@@ -214,6 +218,7 @@ def test_loc_apps_all_options(csv_file: Generator[str]) -> None:
     assert not tutil.csv_col_all_empty(csv_file, "tags")
 
 
+@pytest.mark.live_only  # needs portfolios (#2515), not faked yet
 def test_loc_portfolios_all_options(csv_file: Generator[str]) -> None:
     """test_loc_portfolios_all_options"""
     cmd = f"{CMD} --{opt.REPORT_FILE} {csv_file} --portfolios {ALL_OPTIONS}"
@@ -243,6 +248,7 @@ def test_loc_proj_all_options_json(json_file: Generator[str]) -> None:
     assert tutil.json_field_not_all_empty(json_file, "tags")
 
 
+@pytest.mark.live_only  # needs applications (#2515), not faked yet
 def test_loc_apps_all_options_json(json_file: Generator[str]) -> None:
     """test_loc_apps_all_options_json"""
     cmd = f"{CMD} --{opt.REPORT_FILE} {json_file} {ALL_OPTIONS} --apps --{opt.WITH_TAGS}"
@@ -259,6 +265,7 @@ def test_loc_apps_all_options_json(json_file: Generator[str]) -> None:
     assert tutil.json_field_not_all_empty(json_file, "tags")
 
 
+@pytest.mark.live_only  # needs portfolios (#2515), not faked yet
 def test_loc_portfolios_all_options_json(json_file: Generator[str]) -> None:
     """test_loc_portfolios_all_options_json"""
     cmd = f"{CMD} --{opt.REPORT_FILE} {json_file} {ALL_OPTIONS} --portfolios"
@@ -289,6 +296,7 @@ def test_branch(csv_file: Generator[str]) -> None:
     assert tutil.csv_col_match(csv_file, "pr", r"^$")
 
 
+@pytest.mark.live_only  # needs pull requests data, not faked yet
 def test_pr(csv_file: Generator[str]) -> None:
     """test_pr"""
     cmd = f"{CMD} --{opt.REPORT_FILE} {csv_file} --{opt.PULL_REQUESTS}"

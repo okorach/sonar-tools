@@ -69,6 +69,7 @@ def system_info(fake: FakeSonarQube, _: Request) -> dict[str, Any]:
         "System": {"Server ID": "fake-server-id", "Version": fake.profile.version_str(), "Edition": fake.edition.capitalize()},
         "Statistics": {"edition": fake.edition},
         "Database": {"Database": "PostgreSQL", "Database Version": "15.4"},
+        "Plugins": {"python": "5.9.0.12345 (Python Code Quality and Security)", "java": "8.9.0.12345 (Java Code Quality and Security)"},
     }
 
 
@@ -94,65 +95,6 @@ def settings_values(fake: FakeSonarQube, req: Request) -> dict[str, Any]:
     return {"settings": [{"key": k, "value": v} for k, v in fake.store.settings.items() if not keys or k in keys]}
 
 
-@route("POST", "/api/projects/create")
-def projects_create(fake: FakeSonarQube, req: Request) -> dict[str, Any]:
-    """Creates a project"""
-    key = require(req, "project")
-    if key in fake.store.projects:
-        raise ApiError(400, f'Could not create Project with key: "{key}". A similar key already exists: "{key}"')
-    fake.store.projects[key] = {
-        "key": key,
-        "name": req.params.get("name", key),
-        "qualifier": "TRK",
-        "visibility": req.params.get("visibility", "public"),
-    }
-    return {"project": fake.store.projects[key]}
-
-
-@route("GET", "/api/projects/search")
-def projects_search(fake: FakeSonarQube, req: Request) -> dict[str, Any]:
-    """Searches projects"""
-    keys = [k for k in req.params.get("projects", "").split(",") if k]
-    items = [p for k, p in sorted(fake.store.projects.items()) if not keys or k in keys]
-    return paginate(req, "components", items)
-
-
-@route("POST", "/api/projects/delete")
-def projects_delete(fake: FakeSonarQube, req: Request) -> None:
-    """Deletes a project"""
-    key = require(req, "project")
-    if fake.store.projects.pop(key, None) is None:
-        raise ApiError(404, f"Project '{key}' not found")
-
-
-@route("GET", "/api/components/show")
-def components_show(fake: FakeSonarQube, req: Request) -> dict[str, Any]:
-    """Shows a project (components of other qualifiers are not faked yet)"""
-    key = req.params.get("component", req.params.get("key", ""))
-    if key not in fake.store.projects:
-        raise ApiError(404, f"Component key '{key}' not found")
-    return {"component": fake.store.projects[key] | {"visibility": fake.store.projects[key]["visibility"]}, "ancestors": []}
-
-
-@route("GET", "/api/navigation/component")
-def navigation_component(fake: FakeSonarQube, req: Request) -> dict[str, Any]:
-    """Navigation data of a project, used by sonar-tools to refresh a project"""
-    key = req.params.get("component", "")
-    if key not in fake.store.projects:
-        raise ApiError(404, f"Component key '{key}' not found")
-    proj = fake.store.projects[key]
-    return {"key": key, "name": proj["name"], "qualifier": "TRK", "visibility": proj["visibility"], "qualityProfiles": [], "extensions": []}
-
-
-@route("GET", "/api/measures/component")
-def measures_component(fake: FakeSonarQube, req: Request) -> dict[str, Any]:
-    """Measures of a project: none for now, the fake projects have never been analyzed"""
-    key = req.params.get("component", "")
-    if key not in fake.store.projects:
-        raise ApiError(404, f"Component key '{key}' not found")
-    return {"component": {"key": key, "name": fake.store.projects[key]["name"], "qualifier": "TRK", "measures": []}}
-
-
 @route("GET", "/api/v2/clean-code-policy/mode", since=(10, 8, 0))
 def clean_code_mode(fake: FakeSonarQube, _: Request) -> dict[str, str]:
     """MQR mode (the fake platforms use MQR by default)"""
@@ -175,7 +117,6 @@ def settings_list_definitions(_: FakeSonarQube, __: Request) -> dict[str, Any]:
 
 
 @seeder
-def seed_projects(fake: FakeSonarQube) -> None:
-    """The projects the tests expect to find"""
-    for key in ("okorach-oss_sonar-tools", "test:project1", "test:project2", "test:project3", "test:project4", "test:proyecto5", "TEST"):
-        fake.store.projects[key] = {"key": key, "name": key, "qualifier": "TRK", "visibility": "public"}
+def seed_settings(fake: FakeSonarQube) -> None:
+    """A few global settings"""
+    fake.store.settings.update({"projects.default.visibility": "public", "sonar.core.serverBaseURL": fake.url})

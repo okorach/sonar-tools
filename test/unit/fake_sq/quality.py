@@ -388,7 +388,8 @@ def qp_projects(fake: FakeSonarQube, req: Request) -> dict[str, Any]:
     key = require(req, "key")
     if key not in fake.store.quality_profiles:
         raise ApiError(404, f"Quality Profile with key '{key}' does not exist")
-    return paginate(req, "results", [{"key": p, "name": p} for p in sorted(fake.store.quality_profiles[key]["projects"])])
+    result = paginate(req, "results", [{"key": p, "name": p} for p in sorted(fake.store.quality_profiles[key]["projects"])])
+    return result | ({"more": False} if fake.version < (10, 0, 0) else {})
 
 
 @route("GET", "/api/languages/list")
