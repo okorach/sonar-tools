@@ -19,8 +19,8 @@
 #
 """Fake SonarQube Server so that unit tests run in CI without any SonarQube instance. See README.md"""
 
-from . import routes  # noqa: F401  (registers the fake APIs)
+from . import quality, routes  # noqa: F401  (registers the fake APIs and seeds)
 from .profiles import PROFILES, Profile
-from .server import ApiError, FakeSonarQube, Request, Store, install, route
+from .server import ApiError, FakeSonarQube, Request, Store, install, route, seeder
 
-__all__ = ["PROFILES", "ApiError", "FakeSonarQube", "Profile", "Request", "Store", "install", "route"]
+__all__ = ["PROFILES", "ApiError", "FakeSonarQube", "Profile", "Request", "Store", "install", "route", "seeder"]

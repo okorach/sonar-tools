@@ -118,6 +118,7 @@ def test_set_default(get_test_qp: Generator[QualityProfile]) -> None:
     assert not qp.is_default
 
 
+@pytest.mark.live_only  # needs the rules API, not faked yet (see #2514)
 def test_export() -> None:
     """test_export"""
     json_exp = qualityprofiles.export(endpoint=tutil.SQ, export_settings={})
@@ -125,6 +126,7 @@ def test_export() -> None:
     assert isinstance(json_exp, list)
 
 
+@pytest.mark.live_only  # needs the rules API, not faked yet (see #2514)
 def test_add_remove_rules(get_test_qp: Generator[QualityProfile]) -> None:
     """test_add_remove_rules"""
     qp = get_test_qp
@@ -156,6 +158,7 @@ def test_add_remove_rules(get_test_qp: Generator[QualityProfile]) -> None:
     assert len(qp.rules()) == rulecount - 1
 
 
+@pytest.mark.live_only  # needs the rules API, not faked yet (see #2514)
 def test_import() -> None:
     """test_import"""
     rules.Rule.search(tutil.TEST_SQ)
@@ -189,6 +192,7 @@ def test_audit_disabled() -> None:
     assert len(qualityprofiles.audit(tutil.SQ, {"audit.qualityProfiles": False})) == 0
 
 
+@pytest.mark.live_only  # needs the rules API, not faked yet (see #2514)
 def test_audit() -> None:
     """test_audit"""
     assert len(qualityprofiles.audit(tutil.SQ, {"audit.qualityProfiles": True})) > 0

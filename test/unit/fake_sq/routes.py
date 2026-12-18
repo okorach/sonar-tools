@@ -147,3 +147,24 @@ def measures_component(fake: FakeSonarQube, req: Request) -> dict[str, Any]:
     if key not in fake.store.projects:
         raise ApiError(404, f"Component key '{key}' not found")
     return {"component": {"key": key, "name": fake.store.projects[key]["name"], "qualifier": "TRK", "measures": []}}
+
+
+@route("GET", "/api/v2/clean-code-policy/mode", since=(10, 8, 0))
+def clean_code_mode(fake: FakeSonarQube, _: Request) -> dict[str, str]:
+    """MQR mode (the fake platforms use MQR by default)"""
+    return {"mode": fake.store.mqr_mode}
+
+
+@route("PATCH", "/api/v2/clean-code-policy/mode", since=(10, 8, 0))
+def clean_code_set_mode(fake: FakeSonarQube, req: Request) -> None:
+    """Sets the MQR mode"""
+    mode = (req.body or {}).get("mode", req.params.get("mode"))
+    if mode not in ("MQR", "STANDARD_EXPERIENCE"):
+        raise ApiError(400, f"Value of parameter 'mode' ({mode}) must be one of: [MQR, STANDARD_EXPERIENCE]")
+    fake.store.mqr_mode = mode
+
+
+@route("GET", "/api/settings/list_definitions")
+def settings_list_definitions(_: FakeSonarQube, __: Request) -> dict[str, Any]:
+    """Setting definitions (none faked yet)"""
+    return {"definitions": []}
