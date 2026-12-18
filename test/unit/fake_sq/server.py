@@ -149,6 +149,7 @@ class Store:
     issues: dict[str, dict[str, Any]] = field(default_factory=dict)  #: by key
     hotspots: dict[str, dict[str, Any]] = field(default_factory=dict)  #: by key
     rules: dict[str, dict[str, Any]] = field(default_factory=dict)  #: by key
+    project_settings: dict[str, dict[str, Any]] = field(default_factory=dict)  #: project key -> setting key -> value
     counter: int = 0  #: to generate unique ids
 
     def next_id(self) -> int:
@@ -193,10 +194,14 @@ class FakeSonarQube:
         """Answers an HTTP request"""
         parts = urlsplit(url)
         query = dict(parse_qsl(parts.query))
+        if isinstance(params, str):
+            params = parse_qsl(params)
         if isinstance(params, dict):
-            query |= {k: str(v) for k, v in params.items() if v is not None}
+            query |= {k: ",".join(map(str, v)) if isinstance(v, (list, tuple)) else str(v) for k, v in params.items() if v is not None}
         elif isinstance(params, (list, tuple)):
-            query |= {k: str(v) for k, v in params if v is not None}
+            for k, v in params:
+                if v is not None:
+                    query[k] = f"{query[k]},{v}" if k in query and k in ("values", "fieldValues") else str(v)
         body = None
         if isinstance(data, (str, bytes)) and data:
             try:

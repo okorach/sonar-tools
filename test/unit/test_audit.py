@@ -43,6 +43,7 @@ def test_audit_proj_good_key_pattern() -> None:
         assert all(pb.rule_id != rules.RuleId.PROJ_NON_COMPLIANT_KEY_PATTERN for pb in pbs)
 
 
+@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_audit_proj_bad_key_pattern() -> None:
     """test_audit_proj_bad_key_pattern"""
     if tutil.SQ.is_sonarcloud():
@@ -57,6 +58,7 @@ def test_audit_proj_bad_key_pattern() -> None:
     assert any(pb.rule_id == rules.RuleId.PROJ_NON_COMPLIANT_KEY_PATTERN for pb in pbs)
 
 
+@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_audit_platform_logs() -> None:
     """test_audit_platform_logs"""
     if tutil.SQ.is_sonarcloud():

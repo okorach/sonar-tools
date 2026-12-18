@@ -221,3 +221,47 @@ def rules_repositories(fake: FakeSonarQube, _: Request) -> dict[str, Any]:
     """Rule repositories"""
     repos = {(r["repo"], r["lang"]) for r in fake.store.rules.values()}
     return {"repositories": [{"key": repo, "name": repo, "language": lang} for repo, lang in sorted(repos)]}
+
+
+def _qp_by_key(fake: FakeSonarQube, key: str) -> dict[str, Any]:
+    if key not in fake.store.quality_profiles:
+        raise ApiError(404, f"Quality Profile with key '{key}' does not exist")
+    return fake.store.quality_profiles[key]
+
+
+@route("POST", "/api/qualityprofiles/activate_rule")
+def qp_activate_rule(fake: FakeSonarQube, req: Request) -> None:
+    """Activates a rule in a quality profile"""
+    qp, rule = _qp_by_key(fake, require(req, "key")), require(req, "rule")
+    if rule not in fake.store.rules:
+        raise ApiError(404, f"Rule '{rule}' not found")
+    if qp["isBuiltIn"]:
+        raise ApiError(400, "Operation forbidden for built-in Quality Profiles")
+    qp["rules"][rule] = {"severity": req.params.get("severity", fake.store.rules[rule]["severity"])}
+
+
+@route("POST", "/api/qualityprofiles/deactivate_rule")
+def qp_deactivate_rule(fake: FakeSonarQube, req: Request) -> None:
+    """Deactivates a rule in a quality profile"""
+    qp = _qp_by_key(fake, require(req, "key"))
+    if qp["isBuiltIn"]:
+        raise ApiError(400, "Operation forbidden for built-in Quality Profiles")
+    qp["rules"].pop(require(req, "rule"), None)
+
+
+@route("GET", "/api/qualityprofiles/search_users")
+def qp_search_users(fake: FakeSonarQube, req: Request) -> dict[str, Any]:
+    """Users allowed to edit a quality profile (none)"""
+    return paginate(req, "users", [])
+
+
+@route("GET", "/api/qualityprofiles/search_groups")
+def qp_search_groups(fake: FakeSonarQube, req: Request) -> dict[str, Any]:
+    """Groups allowed to edit a quality profile (none)"""
+    return paginate(req, "groups", [])
+
+
+@route("GET", "/api/system/logs")
+def system_logs(fake: FakeSonarQube, req: Request) -> str:
+    """Server logs"""
+    return f"2026.01.01 00:00:00 INFO  web[][o.s.s.a.TomcatAccessLog] fake {req.params.get('name', 'app')} log\n"

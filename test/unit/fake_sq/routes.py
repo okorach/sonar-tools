@@ -88,13 +88,6 @@ def users_current(fake: FakeSonarQube, _: Request) -> dict[str, Any]:
     }
 
 
-@route("GET", "/api/settings/values")
-def settings_values(fake: FakeSonarQube, req: Request) -> dict[str, Any]:
-    """Global settings values"""
-    keys = [k for k in req.params.get("keys", "").split(",") if k]
-    return {"settings": [{"key": k, "value": v} for k, v in fake.store.settings.items() if not keys or k in keys]}
-
-
 @route("GET", "/api/v2/clean-code-policy/mode", since=(10, 8, 0))
 def clean_code_mode(fake: FakeSonarQube, _: Request) -> dict[str, str]:
     """MQR mode (the fake platforms use MQR by default)"""
@@ -108,12 +101,6 @@ def clean_code_set_mode(fake: FakeSonarQube, req: Request) -> None:
     if mode not in ("MQR", "STANDARD_EXPERIENCE"):
         raise ApiError(400, f"Value of parameter 'mode' ({mode}) must be one of: [MQR, STANDARD_EXPERIENCE]")
     fake.store.mqr_mode = mode
-
-
-@route("GET", "/api/settings/list_definitions")
-def settings_list_definitions(_: FakeSonarQube, __: Request) -> dict[str, Any]:
-    """Setting definitions (none faked yet)"""
-    return {"definitions": []}
 
 
 @seeder

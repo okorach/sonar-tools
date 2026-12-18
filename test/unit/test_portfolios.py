@@ -43,6 +43,7 @@ def __verify_support() -> bool:
     return tutil.verify_support(__SUPPORTED_EDITIONS, pf.Portfolio.get_object, endpoint=tutil.SQ, key=tutil.TEMP_KEY)
 
 
+@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_get_object() -> None:
     """Test get_object and verify that if requested twice the same object is returned"""
     if not __verify_support():
@@ -63,6 +64,7 @@ def test_get_object_non_existing() -> None:
     assert str(e.value).endswith("Portfolio key 'NON_EXISTING' not found")
 
 
+@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_exists() -> None:
     """Test exist"""
     if not __verify_support():
@@ -71,6 +73,7 @@ def test_exists() -> None:
     assert not pf.Portfolio.exists(endpoint=tutil.SQ, key="NON_EXISTING")
 
 
+@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_get_list() -> None:
     """Test portfolio get_list"""
     k_list = ["PORT_FAV_PROJECTS", "PORTFOLIO_ALL"]
@@ -82,6 +85,7 @@ def test_get_list() -> None:
         assert k in p_dict
 
 
+@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_create_delete(get_test_portfolio: Generator[pf.Portfolio]) -> None:
     """Test portfolio create delete"""
     if not __verify_support():
@@ -99,6 +103,7 @@ def test_create_delete(get_test_portfolio: Generator[pf.Portfolio]) -> None:
     assert not pf.Portfolio.exists(endpoint=tutil.SQ, key=key)
 
 
+@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_add_project(get_test_portfolio: Generator[pf.Portfolio]) -> None:
     """Test addition of a project in manual mode"""
     if not __verify_support():
@@ -126,6 +131,7 @@ def test_add_project(get_test_portfolio: Generator[pf.Portfolio]) -> None:
     assert p.recompute()
 
 
+@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_tags_mode(get_test_portfolio: Generator[pf.Portfolio]) -> None:
     """Test tag mode"""
     if not __verify_support():
@@ -144,6 +150,7 @@ def test_tags_mode(get_test_portfolio: Generator[pf.Portfolio]) -> None:
     assert p.recompute()
 
 
+@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_regexp_mode(get_test_portfolio: Generator[pf.Portfolio]) -> None:
     """Test regexp mode"""
     if not __verify_support():
@@ -164,6 +171,7 @@ def test_regexp_mode(get_test_portfolio: Generator[pf.Portfolio]) -> None:
     assert p.recompute()
 
 
+@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_remaining_projects_mode(get_test_portfolio: Generator[pf.Portfolio]) -> None:
     """Test regexp mode"""
     if not __verify_support():
@@ -175,6 +183,7 @@ def test_remaining_projects_mode(get_test_portfolio: Generator[pf.Portfolio]) ->
     assert p.selection_mode == {"rest": True, "branch": "develop"}
 
 
+@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_none_mode(get_test_portfolio: Generator[pf.Portfolio]) -> None:
     """Test regexp mode"""
     if not __verify_support():
@@ -186,6 +195,7 @@ def test_none_mode(get_test_portfolio: Generator[pf.Portfolio]) -> None:
     assert p.selection_mode == {}
 
 
+@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_attributes(get_test_portfolio: Generator[pf.Portfolio]) -> None:
     """Test regexp mode"""
     if not __verify_support():
@@ -204,6 +214,7 @@ def test_attributes(get_test_portfolio: Generator[pf.Portfolio]) -> None:
     assert p.description == "some description of a portfolio"
 
 
+@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_permissions_1(get_test_portfolio: Generator[pf.Portfolio]) -> None:
     """Test permissions"""
     if not __verify_support():
@@ -218,6 +229,7 @@ def test_permissions_1(get_test_portfolio: Generator[pf.Portfolio]) -> None:
     # assert p.permissions().to_json()["groups"] == {tutil.SQ.default_user_group(): ["user", "admin"], credentials.ADMIN_GROUP: ["user", "admin"]}
 
 
+@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_audit(get_test_portfolio: Generator[pf.Portfolio]) -> None:
     """test_audit"""
     if not __verify_support():
@@ -232,6 +244,7 @@ def test_audit(get_test_portfolio: Generator[pf.Portfolio]) -> None:
     assert len(pf.audit(tutil.SQ, audit_settings)) == 0
 
 
+@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_add_standard_subp(get_test_subportfolio: Generator[pf.Portfolio]) -> None:
     """test_standard_subp"""
     if not __verify_support():
@@ -245,6 +258,7 @@ def test_add_standard_subp(get_test_subportfolio: Generator[pf.Portfolio]) -> No
     assert list(subp_d.values())[0] == subp
 
 
+@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_add_standard_subp_2(get_test_portfolio: Generator[pf.Portfolio]) -> None:
     """test_add_standard_subp_2"""
     if not __verify_support():
@@ -262,6 +276,7 @@ def test_add_standard_subp_2(get_test_portfolio: Generator[pf.Portfolio]) -> Non
     assert subp.is_subporfolio_of(parent.key)
 
 
+@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_add_ref_subp(get_test_portfolio: Generator[pf.Portfolio], get_test_portfolio_2: Generator[pf.Portfolio]) -> None:
     """test_add_standard_subp_2"""
     if not __verify_support():
@@ -275,6 +290,7 @@ def test_add_ref_subp(get_test_portfolio: Generator[pf.Portfolio], get_test_port
     assert list(subp_d.values())[0] == subp
 
 
+@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_export() -> None:
     """test_export"""
     if not __verify_support():
@@ -286,6 +302,7 @@ def test_export() -> None:
     assert len(list_exp) == len(json_exp)
 
 
+@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_import() -> None:
     """test_import"""
     if not __verify_support():

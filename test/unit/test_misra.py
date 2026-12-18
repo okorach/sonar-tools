@@ -35,6 +35,7 @@ CMD = "sonar-misra.py"
 MISRA_PROJ = "test:carbon"
 
 
+@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_misra_json(json_file: Generator[str]) -> None:
     """test_misra_json"""
     if tutil.SQ.edition() in (c.CE, c.DE):
@@ -45,6 +46,7 @@ def test_misra_json(json_file: Generator[str]) -> None:
     assert tutil.file_not_empty(json_file)
 
 
+@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_misra_csv(csv_file: Generator[str]) -> None:
     """test_misra_csv"""
     if tutil.SQ.edition() in (c.CE, c.DE):
@@ -65,6 +67,7 @@ def test_misra_empty(csv_file: Generator[str]) -> None:
     assert tutil.csv_nbr_lines(csv_file) == 0
 
 
+@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_misra_custom_tags(csv_file: Generator[str]) -> None:
     """test_misra_custom_tags"""
     if tutil.SQ.edition() in (c.CE, c.DE):
