@@ -48,6 +48,7 @@ def test_sync_help() -> None:
     assert tutil.run_cmd(findings_sync.main, f"{CMD} -h") == e.ARGS_ERROR
 
 
+@pytest.mark.live_only  # needs the dataset, comments and changelog semantics of a real SonarQube (#2514)
 def test_sync_2_proj_main_branches(json_file: Generator[str]) -> None:
     """test_sync_2_proj_main_branches"""
     assert (
@@ -63,6 +64,7 @@ def test_sync_same_proj_all_branches(json_file: Generator[str]) -> None:
     assert tutil.run_cmd(findings_sync.main, f"{CMD} {TEST_OPTS} --{opt.REPORT_FILE} {json_file}") == e.OK
 
 
+@pytest.mark.live_only  # needs the dataset, comments and changelog semantics of a real SonarQube (#2514)
 def test_sync_same_proj_2_branches(json_file: Generator[str]) -> None:
     """test_sync_same_proj_2_branches"""
     assert (
@@ -71,6 +73,7 @@ def test_sync_same_proj_2_branches(json_file: Generator[str]) -> None:
     )
 
 
+@pytest.mark.live_only  # needs the dataset, comments and changelog semantics of a real SonarQube (#2514)
 def test_sync_2_proj_branches(json_file: Generator[str]) -> None:
     """test_sync_2_proj_branches"""
     code = e.UNSUPPORTED_OPERATION if tutil.SQ.edition() == c.CE else e.OK
@@ -82,11 +85,13 @@ def test_sync_2_proj_branches(json_file: Generator[str]) -> None:
         assert tutil.run_cmd(findings_sync.main, f"{CMD} {PLAT_OPTS} {SYNC_OPTS} -B main -{opt.REPORT_FILE_SHORT} {json_file}") == e.OK
 
 
+@pytest.mark.live_only  # needs the dataset, comments and changelog semantics of a real SonarQube (#2514)
 def test_sync_scloud(json_file: Generator[str]) -> None:
     """test_sync_scloud"""
     assert tutil.run_cmd(findings_sync.main, f"{CMD} {SC_PLAT_OPTS} {SYNC_OPTS} --{opt.NBR_THREADS} 16 -{opt.REPORT_FILE_SHORT} {json_file}") == e.OK
 
 
+@pytest.mark.live_only  # needs the dataset, comments and changelog semantics of a real SonarQube (#2514)
 def test_sync_bidirectional_same_proj_2_branches(json_file: Generator[str]) -> None:
     """test_sync_bidirectional_same_proj_2_branches"""
     assert (
@@ -97,6 +102,7 @@ def test_sync_bidirectional_same_proj_2_branches(json_file: Generator[str]) -> N
     )
 
 
+@pytest.mark.live_only  # needs the dataset, comments and changelog semantics of a real SonarQube (#2514)
 def test_sync_bidirectional_2_proj(json_file: Generator[str]) -> None:
     """test_sync_bidirectional_2_proj - bidirectional sync between 2 projects on same instance"""
     assert (

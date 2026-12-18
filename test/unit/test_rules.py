@@ -133,6 +133,7 @@ def test_get_nonexisting_rule() -> None:
         assert e.key == "badlang:S127"
 
 
+@pytest.mark.live_only  # needs the >3000 rules of a real SonarQube (#2514)
 def test_export_all() -> None:
     """test_export_all"""
     rule_list = rules.export(endpoint=tutil.SQ, export_settings={"FULL_EXPORT": True})
@@ -177,6 +178,7 @@ def test_os_error() -> None:
     assert tutil.run_cmd(rules_cli.main, f"{OPTS} --{opt.LANGUAGES} java,c -f /rules.csv") == e.OS_ERROR
 
 
+@pytest.mark.live_only  # depends on the rule cache left by previous tests, needs 3rd party plugins (#2514)
 def test_third_party() -> None:
     third_party_rules = rules.third_party(tutil.SQ)
     assert len(third_party_rules) > 0

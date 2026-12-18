@@ -146,6 +146,9 @@ class Store:
     languages: dict[str, str] = field(default_factory=dict)  #: language key -> name
     permissions: dict[str, dict[str, set[str]]] = field(default_factory=dict)  #: "<kind>:<object>" -> {"users": {...}, "groups": {...}}
     mqr_mode: str = "MQR"
+    issues: dict[str, dict[str, Any]] = field(default_factory=dict)  #: by key
+    hotspots: dict[str, dict[str, Any]] = field(default_factory=dict)  #: by key
+    rules: dict[str, dict[str, Any]] = field(default_factory=dict)  #: by key
     counter: int = 0  #: to generate unique ids
 
     def next_id(self) -> int:
