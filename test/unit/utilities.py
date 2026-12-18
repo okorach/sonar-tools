@@ -510,6 +510,8 @@ def use_mock(fake: Any, fake_test: Any) -> None:
     # Commands run without -u and -t (eg audit of a SIF file) connect to the fake as well
     os.environ["SONAR_HOST_URL"] = creds.TARGET_PLATFORM
     os.environ["SONAR_TOKEN"] = creds.TARGET_TOKEN
+    os.environ["SONAR_HOST_URL_TEST"] = creds.TARGET_PLATFORM
+    os.environ["SONAR_TOKEN_SYNC_USER"] = fake_test.sync_token
     STD_OPTS = [f"-{opt.URL_SHORT}", creds.TARGET_PLATFORM, f"-{opt.TOKEN_SHORT}", creds.TARGET_TOKEN]
     SQS_OPTS = " ".join(STD_OPTS)
     TEST_OPTS = [f"-{opt.URL_SHORT}", LATEST_TEST, f"-{opt.TOKEN_SHORT}", fake_test.token]

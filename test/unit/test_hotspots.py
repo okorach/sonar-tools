@@ -31,7 +31,6 @@ import sonar.util.misc as util
 import credentials
 
 
-@pytest.mark.live_only  # needs the dataset, comments and changelog semantics of a real SonarQube (#2514)
 def test_transitions() -> None:
     """test_transitions"""
     pkey = "okorach-oss_sonar-tools-test" if tutil.SQ.is_sonarcloud() else "test:juice-shop"
@@ -58,7 +57,6 @@ def test_transitions() -> None:
     assert hotspot.unassign()
 
 
-@pytest.mark.live_only  # needs the dataset, comments and changelog semantics of a real SonarQube (#2514)
 def test_add_comment() -> None:
     """test_add_comment"""
     findings_d = Hotspot.search(tutil.SQ, project="test:juice-shop")
@@ -85,7 +83,6 @@ def test_sanitize_filter() -> None:
     assert Hotspot.sanitize_search_params(endpoint=tutil.SQ, statuses=good + ["DEAD"]) == {"status": ",".join(good)}
 
 
-@pytest.mark.live_only  # needs the dataset, comments and changelog semantics of a real SonarQube (#2514)
 def test_comments_after() -> None:
     """test_comments_after"""
     hotspot = list(Hotspot.search(endpoint=tutil.SQ, project="test:juice-shop").values())[0]
@@ -102,9 +99,10 @@ def test_search_by_project() -> None:
     assert len(Hotspot.search_by_project(tutil.SQ, project=tutil.LIVE_PROJECT, severities=["BLOCKER", "CRITICAL"])) < nbr_hotspots
 
 
-@pytest.mark.live_only  # needs the dataset, comments and changelog semantics of a real SonarQube (#2514)
 def test_search_on_branches() -> None:
     """test_search_on_branches"""
+    if tutil.MOCK and tutil.SQ.edition() == "community":
+        pytest.skip("The fake Community Build has no branches")
     proj_hotspots = Hotspot.search(tutil.SQ, project=tutil.LIVE_PROJECT)
     branch_hotspots = Hotspot.search(tutil.SQ, project=tutil.LIVE_PROJECT, branch="develop")
     assert len(proj_hotspots) != len(branch_hotspots)
@@ -114,7 +112,6 @@ def test_search_on_branches() -> None:
         assert hotspot.branch is None or hotspot.branch == "master"
 
 
-@pytest.mark.live_only  # needs the dataset, comments and changelog semantics of a real SonarQube (#2514)
 def test_search_on_pr() -> None:
     """test_search_on_pr"""
     pr_hotspots = Hotspot.search(tutil.SQ, project=tutil.LIVE_PROJECT, pullRequest="5")

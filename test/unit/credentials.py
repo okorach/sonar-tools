@@ -104,7 +104,18 @@ _PLATFORMS = {
     },
 }
 
-_platform = os.environ.get("SONAR_TEST_PLATFORM", "latest")
+
+def _platform_from_argv() -> str:
+    """Returns the platform given with --platform on the pytest command line, if any (credentials are imported before pytest configures)"""
+    for i, arg in enumerate(sys.argv):
+        if arg.startswith("--platform="):
+            return arg.split("=", 1)[1]
+        if arg == "--platform" and i + 1 < len(sys.argv):
+            return sys.argv[i + 1]
+    return ""
+
+
+_platform = os.environ.get("SONAR_TEST_PLATFORM") or _platform_from_argv() or "latest"
 if _platform not in _PLATFORMS:
     print(f"ERROR: Unknown test platform '{_platform}'. Valid platforms: {', '.join(_PLATFORMS)}", file=sys.stderr)
     sys.exit(1)

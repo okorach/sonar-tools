@@ -130,6 +130,9 @@ class FakeResponse:
             raise requests.HTTPError(f"{self.status_code} Error for url: {self.url}", response=self)  # type: ignore[arg-type]
 
 
+SYNC_TOKEN = "squ_" + "0" * 36 + "2" * 4  #: token of the (not listed) account dedicated to findings sync
+
+
 @dataclass
 class Store:
     """The state of the fake platform. Handlers read and write it; tests can seed it"""
@@ -141,7 +144,7 @@ class Store:
     user_tokens: dict[str, dict[str, dict[str, Any]]] = field(default_factory=dict)  #: login -> token name -> token
     webhooks: dict[str, dict[str, Any]] = field(default_factory=dict)  #: by key
     devops: dict[str, dict[str, Any]] = field(default_factory=dict)  #: DevOps platform definitions by key
-    tokens: set[str] = field(default_factory=lambda: {"squ_" + "0" * 36 + "1" * 4})  #: a valid SQS user token format (44 characters)
+    tokens: set[str] = field(default_factory=lambda: {"squ_" + "0" * 36 + "1" * 4, SYNC_TOKEN})  #: a valid SQS user token format (44 characters)
     quality_gates: dict[str, dict[str, Any]] = field(default_factory=dict)  #: by name
     quality_profiles: dict[str, dict[str, Any]] = field(default_factory=dict)  #: by key
     languages: dict[str, str] = field(default_factory=dict)  #: language key -> name
@@ -184,7 +187,12 @@ class FakeSonarQube:
     @property
     def token(self) -> str:
         """A valid token for this fake"""
-        return next(iter(self.store.tokens))
+        return "squ_" + "0" * 36 + "1" * 4
+
+    @property
+    def sync_token(self) -> str:
+        """A valid token of a non admin account, like the one sonar-findings-sync must use"""
+        return SYNC_TOKEN
 
     @property
     def version(self) -> tuple[int, int, int]:

@@ -28,7 +28,7 @@ import math
 from pathlib import Path
 from typing import Any
 
-from .server import ApiError, FakeSonarQube, Request, route, seeder
+from .server import SYNC_TOKEN, ApiError, FakeSonarQube, Request, route, seeder
 
 _SIF_TEMPLATE = Path(__file__).resolve().parents[2] / "files" / "sif1.json"
 
@@ -89,8 +89,10 @@ def navigation_global(fake: FakeSonarQube, _: Request) -> dict[str, Any]:
 
 
 @route("GET", "/api/users/current")
-def users_current(fake: FakeSonarQube, _: Request) -> dict[str, Any]:
+def users_current(fake: FakeSonarQube, req: Request) -> dict[str, Any]:
     """The user that owns the token"""
+    if req.token == SYNC_TOKEN:
+        return {"login": "sync-user", "name": "Sync user", "active": True, "isLoggedIn": True, "permissions": {"global": []}}
     return {k: v for k, v in fake.store.users["admin"].items() if k not in ("groups", "scmAccounts")} | {
         "isLoggedIn": True,
         "permissions": {"global": ["admin"]},

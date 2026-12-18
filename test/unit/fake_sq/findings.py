@@ -22,6 +22,7 @@
 from __future__ import annotations
 
 import itertools
+from urllib.parse import unquote
 import uuid
 from collections import Counter
 from datetime import datetime, timedelta, timezone
@@ -65,22 +66,28 @@ _ISSUE_STATUS = {
 _SEVERITY_IMPACT = {"BLOCKER": "BLOCKER", "CRITICAL": "HIGH", "MAJOR": "MEDIUM", "MINOR": "LOW", "INFO": "INFO"}
 
 
+_VALID_STATUSES = ("OPEN", "CONFIRMED", "REOPENED", "RESOLVED", "CLOSED")
+_DIRS = ("src", "conf", "tools", "migration", "test/unit", "src/sonar/permissions", "src/sonar/util", "src/sonar/dce", "src/cli")
+
+
 def _file_path(i: int, lang: str) -> str:
     ext = {"py": "py", "java": "java", "js": "js"}[lang]
-    return f"src/{lang}/mod{i % 4}/file{i % 9}.{ext}"
+    return f"{_DIRS[i % len(_DIRS)]}/file{i % 9}.{ext}"
 
 
 def _date(offset_days: int) -> str:
     return (_BASE_DATE + timedelta(days=offset_days)).strftime("%Y-%m-%dT%H:%M:%S%z")
 
 
-def add_issues(fake: FakeSonarQube, project: str, count: int, key_prefix: str = "") -> None:
-    """Adds count deterministic issues to a project"""
+def add_issues(
+    fake: FakeSonarQube, project: str, count: int, key_prefix: str = "", paths: Callable[[int], str] | None = None, all_open: bool = False
+) -> None:
+    """Adds count deterministic issues to a project. paths gives the file of each issue, all_open makes all issues OPEN and created on the same day (like the bulk-loaded projects of the tests)"""
     issues = fake.store.issues
     for i in range(count):
-        sev, typ, quality, rule, lang, attribute, impact = _PATTERNS[i % len(_PATTERNS)]
-        status, resolution = _STATUSES[(i // 3) % len(_STATUSES)]
-        path = _file_path(i, lang)
+        sev, typ, quality, rule, lang, attribute, impact = _PATTERNS[0 if all_open else i % len(_PATTERNS)]
+        status, resolution = ("OPEN", None) if all_open else _STATUSES[(i // 3) % len(_STATUSES)]
+        path = paths(i) if paths else _file_path(i, lang)
         key = f"{key_prefix}{uuid.UUID(int=(hash((project, i)) & ((1 << 128) - 1)))}" if not key_prefix else f"{key_prefix}{i:05d}"
         issue = {
             "key": key,
@@ -100,9 +107,9 @@ def add_issues(fake: FakeSonarQube, project: str, count: int, key_prefix: str = 
             "effort": f"{5 * (i % 6 + 1)}min",
             "debt": f"{5 * (i % 6 + 1)}min",
             "author": "dev@example.com",
-            "tags": ["fake-tag"] if i % 5 == 0 else [],
-            "creationDate": _date(i % 700),
-            "updateDate": _date(i % 700 + 1),
+            "tags": ["fake-tag"] if path.startswith("test/") else [],
+            "creationDate": _date(0 if all_open else i % 700),
+            "updateDate": _date(1 if all_open else i % 700 + 1),
             "type": typ,
             "scope": "MAIN",
             "quickFixAvailable": False,
@@ -118,15 +125,73 @@ def add_issues(fake: FakeSonarQube, project: str, count: int, key_prefix: str = 
         issues[key] = issue
 
 
+_BIG = (  # project, file of the issue n: flat projects have 100 or 120 files, the structured one has 2 directories
+    ("12k-issues-flat-100-files", lambda i: f"file{i % 100}.py"),
+    ("12k-issues-flat-120-files", lambda i: f"file{i % 120}.py"),
+    ("12k-issues-2-dirs", lambda i: f"src{1 + i % 2}/file{i % 50}.py"),
+)
+
+
+def _seed_12k(fake: FakeSonarQube) -> None:
+    """Three projects with 12000 issues, to exercise the searches that need splitting (a search returns 10000 issues max)"""
+    for project, paths in _BIG:
+        add_issues(fake, project, 12000, key_prefix=f"{project}-", paths=paths, all_open=True)
+
+
+def _seed_history(issue: dict[str, Any], count: int, last_date: datetime) -> None:
+    """A long changelog with every kind of change, the last one being the resolution as false positive on last_date"""
+    steps: list[list[dict[str, Any]]] = [
+        [{"key": "assignee", "newValue": "admin"}],
+        [{"key": "severity", "oldValue": "MAJOR", "newValue": "MINOR"}],
+        [{"key": "status", "oldValue": "OPEN", "newValue": "CONFIRMED"}],
+        [{"key": "status", "oldValue": "CONFIRMED", "newValue": "REOPENED"}],
+        [{"key": "resolution", "newValue": "WONTFIX"}, {"key": "status", "oldValue": "REOPENED", "newValue": "RESOLVED"}],
+        [{"key": "assignee", "oldValue": "admin"}],
+        [{"key": "status", "oldValue": "RESOLVED", "newValue": "REOPENED"}],
+    ]
+    for n in range(count - 1):
+        step = steps[n % len(steps)] if n < len(steps) else [{"key": "severity", "oldValue": "MINOR", "newValue": "MAJOR"}]
+        date = last_date - timedelta(days=count - 1 - n)
+        issue["changelog"].append({"user": "admin", "userName": "Administrator", "creationDate": date.strftime("%Y-%m-%dT%H:%M:%S%z"), "diffs": step})
+    issue["changelog"].append(
+        {
+            "user": "admin",
+            "userName": "Administrator",
+            "creationDate": (last_date + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%S%z"),
+            "diffs": [{"key": "resolution", "newValue": "FALSE-POSITIVE"}, {"key": "status", "oldValue": "OPEN", "newValue": "RESOLVED"}],
+        }
+    )
+
+
 @seeder
 def seed_findings(fake: FakeSonarQube) -> None:
     """Issues and hotspots for a few projects. Two issues have fixed keys the tests look for"""
     fake.store.issues = {}
     fake.store.hotspots = {}
-    for project, count in (("okorach-oss_sonar-tools", 160), ("test:project1", 60), ("test:project2", 25), ("test:project3", 10), ("TEST", 5)):
+    _seed_12k(fake)
+    if fake.edition != "community":
+        for pr in ("5", "7"):
+            add_issues(fake, "okorach-oss_sonar-tools", 12, key_prefix=f"pr{pr}-")
+            for issue in [i for k, i in fake.store.issues.items() if k.startswith(f"pr{pr}-")]:
+                issue["pullRequest"] = pr
+    for project, count in (
+        ("okorach-oss_sonar-tools", 160),
+        ("test:project1", 60),
+        ("test:project2", 25),
+        ("test:project3", 10),
+        ("TEST", 5),
+        ("TESTSYNC", 160),
+    ):
         add_issues(fake, project, count)
+    try:  # the keys and history size the tests expect depend on the platform
+        from credentials import _PLATFORMS as live  # pylint: disable=import-outside-toplevel
+
+        cfg = live.get(fake.profile.name, live["latest"])
+    except ImportError:
+        cfg = {"ISSUE_FP": ISSUE_FP, "ISSUE_ACCEPTED": ISSUE_ACCEPTED, "ISSUE_FP_NBR_CHANGELOGS": 15, "ISSUE_FP_CHANGELOG_DATE": _BASE_DATE}
+    fp_key, accepted_key = cfg["ISSUE_FP"], cfg["ISSUE_ACCEPTED"]
     keys = [k for k, i in fake.store.issues.items() if i["project"] == "test:project1"]
-    for key, new_key, status, resolution in ((keys[0], ISSUE_FP, "RESOLVED", "FALSE-POSITIVE"), (keys[1], ISSUE_ACCEPTED, "RESOLVED", "WONTFIX")):
+    for key, new_key, status, resolution in ((keys[0], fp_key, "RESOLVED", "FALSE-POSITIVE"), (keys[1], accepted_key, "RESOLVED", "WONTFIX")):
         issue = fake.store.issues.pop(key)
         issue |= {
             "key": new_key,
@@ -136,41 +201,29 @@ def seed_findings(fake: FakeSonarQube) -> None:
             "issueStatus": _ISSUE_STATUS[(status, resolution)],
         }
         fake.store.issues[new_key] = issue
-    fp = fake.store.issues[ISSUE_FP]
-    for n in range(15):  # a long history, the last change being the resolution as false positive
-        fp["changelog"].append(
-            {
-                "user": "admin",
-                "userName": "Administrator",
-                "creationDate": _date(300 + n),
-                "diffs": [{"key": "severity" if n % 2 else "assignee", "oldValue": "A", "newValue": "B"}],
+    _seed_history(fake.store.issues[fp_key], cfg["ISSUE_FP_NBR_CHANGELOGS"], cfg["ISSUE_FP_CHANGELOG_DATE"] or _BASE_DATE)
+    for project, count, prefix in (("okorach-oss_sonar-tools", 40, "hs"), ("test:juice-shop", 12, "js")):
+        for i in range(count):
+            hid = f"{prefix}-{i:05d}"
+            status = "TO_REVIEW" if i % 3 else "REVIEWED"
+            fake.store.hotspots[hid] = {
+                "key": hid,
+                "component": f"{project}:src/py/mod{i % 4}/file{i % 9}.py",
+                "project": project,
+                "securityCategory": "weak-cryptography" if i % 2 else "sql-injection",
+                "vulnerabilityProbability": ("HIGH", "MEDIUM", "LOW")[i % 3],
+                "status": status,
+                "resolution": "SAFE" if status == "REVIEWED" else None,
+                "line": 20 + i,
+                "message": f"Fake hotspot {i}",
+                "author": "dev@example.com",
+                "creationDate": _date(i),
+                "updateDate": _date(i + 1),
+                "ruleKey": "python:S4790",
+                "comments": [],
+                "assignee": None,
+                "branch": "develop" if i % 4 == 0 and project == "okorach-oss_sonar-tools" and fake.edition != "community" else None,
             }
-        )
-    fp["changelog"][-1]["diffs"] = [
-        {"key": "resolution", "newValue": "FALSE-POSITIVE"},
-        {"key": "status", "oldValue": "OPEN", "newValue": "RESOLVED"},
-    ]
-    for i in range(40):
-        sev, _, _, rule, _, _, _ = _PATTERNS[i % 3]
-        hid = f"hs-{i:05d}"
-        status = "TO_REVIEW" if i % 3 else "REVIEWED"
-        fake.store.hotspots[hid] = {
-            "key": hid,
-            "component": f"okorach-oss_sonar-tools:src/py/mod{i % 4}/file{i % 9}.py",
-            "project": "okorach-oss_sonar-tools",
-            "securityCategory": "weak-cryptography" if i % 2 else "sql-injection",
-            "vulnerabilityProbability": ("HIGH", "MEDIUM", "LOW")[i % 3],
-            "status": status,
-            "resolution": "SAFE" if status == "REVIEWED" else None,
-            "line": 20 + i,
-            "message": f"Fake hotspot {i}",
-            "author": "dev@example.com",
-            "creationDate": _date(i),
-            "updateDate": _date(i + 1),
-            "ruleKey": "python:S4790",
-            "comments": [],
-            "assignee": None,
-        }
 
 
 # ----- Issues search -----
@@ -209,6 +262,8 @@ def _filters(fake: FakeSonarQube, req: Request) -> dict[str, Callable[[dict[str,
         ("cleanCodeAttributeCategories", "cleanCodeAttributeCategory", "cleanCodeAttributeCategories"),
     ):
         values = _csv(req, param)
+        if param == "statuses" and (bad := [v for v in values if v not in _VALID_STATUSES]):
+            raise ApiError(400, f"Value of parameter 'statuses' ({bad[0]}) must be one of: [{', '.join(_VALID_STATUSES)}]")
         if values:
             f[facet] = lambda i, v=values, fld=field_name: str(i.get(fld)) in v
     if "issues" in p:
@@ -220,7 +275,9 @@ def _filters(fake: FakeSonarQube, req: Request) -> dict[str, Callable[[dict[str,
     if "impactSoftwareQualities" in p:
         f["impactSoftwareQualities"] = lambda i, v=_csv(req, "impactSoftwareQualities"): any(x["softwareQuality"] in v for x in i["impacts"])
     if "directories" in p:
-        f["directories"] = lambda i, v=_csv(req, "directories"): i["path"].rsplit("/", 1)[0] in v
+        # Since 10.2 searching a directory also searches its sub directories, "/" being the root
+        nested = fake.version >= (10, 2, 0)
+        f["directories"] = lambda i, v=_csv(req, "directories"): any(_in_dir(i["path"], d, nested) for d in v)
     if "files" in p:
         f["files"] = lambda i, v=_csv(req, "files"): i["path"] in v
     if "assignees" in p:
@@ -233,11 +290,32 @@ def _filters(fake: FakeSonarQube, req: Request) -> dict[str, Callable[[dict[str,
         )
     if "createdAt" in p:
         f["createdAt"] = lambda i, d=_parse_date(p["createdAt"]): _parse_date(i["creationDate"]) == d
-    if "branch" in p:
-        f["branch"] = lambda i, b=p["branch"]: b in ("master", "main") or i["branch"] == b
-    if "pullRequest" in p:
-        f["pullRequest"] = lambda _: False
+    f["branch"] = lambda i: _in_scope(i, p)
+    if "resolved" in p:
+        f["resolved"] = lambda i, r=p["resolved"] == "true": (i["resolution"] is not None) == r
     return f
+
+
+def _in_scope(finding: dict[str, Any], params: dict[str, str]) -> bool:
+    """Whether a finding is on the branch or pull request searched. Without any, only the main branch is searched"""
+    if "pullRequest" in params:
+        return finding.get("pullRequest") == params["pullRequest"]
+    if finding.get("pullRequest"):
+        return False
+    if "branch" in params:
+        return finding["branch"] == params["branch"] or (finding["branch"] is None and params["branch"] in ("master", "main"))
+    return finding["branch"] is None
+
+
+def _dir(path: str) -> str:
+    return path.rsplit("/", 1)[0] if "/" in path else "/"
+
+
+def _in_dir(path: str, directory: str, nested: bool) -> bool:
+    directory = unquote(directory)
+    if nested:
+        return directory == "/" or _dir(path) == directory or path.startswith(directory.rstrip("/") + "/")
+    return _dir(path) == directory
 
 
 def _facet_values(issues: list[dict[str, Any]], facet: str) -> list[dict[str, Any]]:
@@ -246,11 +324,11 @@ def _facet_values(issues: list[dict[str, Any]], facet: str) -> list[dict[str, An
         "types": lambda i: [i["type"]],
         "statuses": lambda i: [i["status"]],
         "issueStatuses": lambda i: [i["issueStatus"]],
-        "resolutions": lambda i: [i["resolution"]] if i["resolution"] else [],
+        "resolutions": lambda i: [i["resolution"] or ""],
         "rules": lambda i: [i["rule"]],
         "languages": lambda i: [i["language"]],
         "tags": lambda i: i["tags"],
-        "directories": lambda i: [i["path"].rsplit("/", 1)[0]],
+        "directories": lambda i: [_dir(i["path"])],
         "files": lambda i: [i["path"]],
         "fileUuids": lambda i: [str(uuid.uuid5(uuid.NAMESPACE_URL, i["component"]))],
         "scopes": lambda i: [i["scope"]],
@@ -292,7 +370,7 @@ def issues_search(fake: FakeSonarQube, req: Request) -> dict[str, Any]:
     )
     found.sort(key=keyfunc, reverse=req.params.get("asc", "true") == "false")
     page_issues = list(itertools.islice(found, (page - 1) * size, page * size))
-    with_comments = "comments" in req.params.get("additionalFields", "")
+    with_comments = any(x in req.params.get("additionalFields", "") for x in ("comments", "_all"))
     files = {i["component"]: i for i in page_issues}
     out: dict[str, Any] = {
         "total": len(found),
@@ -390,7 +468,7 @@ def issues_set_severity(fake: FakeSonarQube, req: Request) -> dict[str, Any]:
         for x in issue["impacts"]:
             if x["softwareQuality"] == quality:
                 x["severity"] = sev
-        _log(issue, {"key": "impactSeverity", "newValue": sev})
+        _log(issue, {"key": "impactSeverity", "newValue": f"{quality}:{sev}"})
     else:
         sev = require(req, "severity")
         if sev not in ("INFO", "MINOR", "MAJOR", "CRITICAL", "BLOCKER"):
@@ -447,6 +525,17 @@ _TRANSITIONS = {
 }
 
 
+_FROM = {
+    "confirm": ("OPEN", "REOPENED"),
+    "unconfirm": ("CONFIRMED",),
+    "reopen": ("RESOLVED",),
+    "resolve": ("OPEN", "REOPENED", "CONFIRMED"),
+    "falsepositive": ("OPEN", "REOPENED", "CONFIRMED"),
+    "wontfix": ("OPEN", "REOPENED", "CONFIRMED"),
+    "accept": ("OPEN", "REOPENED", "CONFIRMED"),
+}
+
+
 @route("POST", "/api/issues/do_transition")
 def issues_do_transition(fake: FakeSonarQube, req: Request) -> dict[str, Any]:
     """Applies a workflow transition to an issue"""
@@ -454,8 +543,14 @@ def issues_do_transition(fake: FakeSonarQube, req: Request) -> dict[str, Any]:
     transition = require(req, "transition")
     if transition not in _TRANSITIONS:
         raise ApiError(400, f"Transition '{transition}' is not valid")
+    if (transition == "accept" and fake.version < (10, 2, 0)) or (transition == "wontfix" and fake.version >= (10, 2, 0)):
+        raise ApiError(400, f"Transition '{transition}' is not valid")
+    if issue["status"] not in _FROM[transition]:
+        raise ApiError(400, f"Transition from state {issue['status']} does not exist")
     status, resolution, issue_status = _TRANSITIONS[transition]
-    _log(issue, {"key": "status", "oldValue": issue["status"], "newValue": status})
+    diffs = [{"key": "resolution", "newValue": resolution}] if resolution else []
+    diffs.append({"key": "status", "oldValue": issue["status"], "newValue": status})
+    _log(issue, *diffs)
     issue |= {"status": status, "resolution": resolution, "issueStatus": issue_status}
     return {"issue": _issue_json(issue, False)}
 
@@ -470,7 +565,7 @@ def _hotspot(fake: FakeSonarQube, key: str) -> dict[str, Any]:
 
 
 def _hotspot_json(h: dict[str, Any]) -> dict[str, Any]:
-    return {k: v for k, v in h.items() if k not in ("comments", "assignee") and v is not None} | (
+    return {k: v for k, v in h.items() if k not in ("comments", "assignee", "branch") and v is not None} | (
         {"assignee": h["assignee"]} if h["assignee"] else {}
     )
 
@@ -478,15 +573,14 @@ def _hotspot_json(h: dict[str, Any]) -> dict[str, Any]:
 @route("GET", "/api/hotspots/search")
 def hotspots_search(fake: FakeSonarQube, req: Request) -> dict[str, Any]:
     """Searches security hotspots"""
-    if "project" in req.params:
-        projects_of(fake, req.params["project"], req.params.get("branch"))  # 404 on an unknown application branch
+    project = req.params.get("project") or req.params.get("projectKey")  # 9.9 uses projectKey
+    if project:
+        projects_of(fake, project, req.params.get("branch"))  # 404 on an unknown application branch
     found = [
         h
         for h in fake.store.hotspots.values()
-        if (
-            req.params.get("project") in (None, h["project"])
-            or h["project"] in (projects_of(fake, req.params["project"], req.params.get("branch")) or ())
-        )
+        if (project in (None, "", h["project"]) or h["project"] in (projects_of(fake, project, req.params.get("branch")) or ()))
+        and _in_scope(h, req.params)
         and req.params.get("status") in (None, h["status"])
         and req.params.get("resolution") in (None, h["resolution"])
         and ("hotspots" not in req.params or h["key"] in _csv(req, "hotspots"))
@@ -533,7 +627,13 @@ def hotspots_change_status(fake: FakeSonarQube, req: Request) -> None:
 def hotspots_add_comment(fake: FakeSonarQube, req: Request) -> None:
     """Comments a hotspot"""
     _hotspot(fake, require(req, "hotspot"))["comments"].append(
-        {"key": uuid.uuid4().hex, "login": "admin", "htmlText": require(req, "comment"), "markdown": req.params["comment"], "createdAt": _date(0)}
+        {
+            "key": uuid.uuid4().hex,
+            "login": "admin",
+            "htmlText": require(req, "comment"),
+            "markdown": req.params["comment"],
+            "createdAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S%z"),
+        }
     )
 
 
@@ -543,10 +643,25 @@ def hotspots_assign(fake: FakeSonarQube, req: Request) -> None:
     _hotspot(fake, require(req, "hotspot"))["assignee"] = req.params.get("assignee") or None
 
 
+def _export_fields(data: dict[str, Any]) -> dict[str, Any]:
+    """The export format of a finding has a few more fields than the search one"""
+    return data | {
+        "projectKey": data["project"],
+        "createdAt": data["creationDate"],
+        "updatedAt": data["updateDate"],
+        "ruleReference": data.get("rule", data.get("ruleKey")),
+        "lineNumber": data.get("line", 0),
+    }
+
+
 @route("GET", "/api/projects/export_findings")
 def projects_export_findings(fake: FakeSonarQube, req: Request) -> dict[str, Any]:
     """Exports all issues and hotspots of a project in one call"""
     project = require(req, "project")
-    out = [_issue_json(i, True) for i in fake.store.issues.values() if i["project"] == project]
-    out += [_hotspot_json(h) | {"type": "SECURITY_HOTSPOT"} for h in fake.store.hotspots.values() if h["project"] == project]
+    out = [_export_fields(_issue_json(i, True)) for i in fake.store.issues.values() if i["project"] == project and _in_scope(i, req.params)]
+    out += [
+        _export_fields(_hotspot_json(h) | {"type": "SECURITY_HOTSPOT"})
+        for h in fake.store.hotspots.values()
+        if h["project"] == project and _in_scope(h, req.params)
+    ]
     return {"export_findings": out}

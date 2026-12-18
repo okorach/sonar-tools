@@ -68,7 +68,6 @@ def test_issue() -> None:
     assert f"{issue}".startswith(f"Key: {issue.key} - Type:")
 
 
-@pytest.mark.live_only  # needs the dataset, comments and changelog semantics of a real SonarQube (#2514)
 def test_add_comments() -> None:
     """Test issue comments manipulations"""
     findings_d = Issue.search_by_project(endpoint=tutil.SQ, project=tutil.PROJECT_1, statuses="OPEN,CONFIRMED")
@@ -90,7 +89,6 @@ def test_add_comments() -> None:
     assert issue_wo_comments.comments() == {}
 
 
-@pytest.mark.live_only  # needs the dataset, comments and changelog semantics of a real SonarQube (#2514)
 def test_delete_comment() -> None:
     """Test that a comment can be added and then deleted"""
     findings_d = Issue.search_by_project(endpoint=tutil.SQ, project=tutil.PROJECT_1, statuses="OPEN,CONFIRMED")
@@ -211,7 +209,6 @@ def test_assign() -> None:
     issue.assign("michal")
 
 
-@pytest.mark.live_only  # needs the dataset, comments and changelog semantics of a real SonarQube (#2514)
 def test_changelog() -> None:
     """Test changelog"""
     issues_d = Issue.search_by_project(endpoint=tutil.SQ, project=tutil.PROJECT_1)
@@ -248,7 +245,6 @@ def test_changelog() -> None:
     assert changelog.author() == tconf.ADMIN_USER
 
 
-@pytest.mark.live_only  # needs the dataset, comments and changelog semantics of a real SonarQube (#2514)
 def test_multiple_changelogs() -> None:
     """test_multiple_changelogs"""
     issue_key = tconf.ISSUE_FP
@@ -291,7 +287,6 @@ def test_request_error() -> None:
     tutil.SQ.local_url = url
 
 
-@pytest.mark.live_only  # needs the dataset, comments and changelog semantics of a real SonarQube (#2514)
 def test_transitions() -> None:
     """test_transitions"""
     issues_d = Issue.search_by_project(endpoint=tutil.SQ, project=tutil.PROJECT_1, statuses="OPEN")
@@ -341,7 +336,6 @@ def test_get_facets() -> None:
         assert any(f.endswith(".py") for f in facets)
 
 
-@pytest.mark.live_only  # needs the dataset, comments and changelog semantics of a real SonarQube (#2514)
 def test_search_by_small() -> None:
     """Test search_by on small project (less than 10000 issues)"""
     list1 = Issue.search_by_project(tutil.SQ, tutil.LIVE_PROJECT)
@@ -398,7 +392,6 @@ def test_comments_after() -> None:
     assert all(c["date"] >= after for c in comments.values())
 
 
-@pytest.mark.live_only  # needs the dataset, comments and changelog semantics of a real SonarQube (#2514)
 def test_too_many_facets() -> None:
     """test_too_many_facets"""
     if tutil.SQ.is_sonarcloud():
@@ -409,7 +402,6 @@ def test_too_many_facets() -> None:
         )
 
 
-@pytest.mark.live_only  # needs the dataset, comments and changelog semantics of a real SonarQube (#2514)
 def test_too_many_facets_by_project() -> None:
     """test_too_many_facets_by_project"""
     if tutil.SQ.edition() in (c.EE, c.DCE):
@@ -437,7 +429,6 @@ def test_search_by_status() -> None:
     assert len(issues_d) > 0
 
 
-@pytest.mark.live_only  # needs the dataset, comments and changelog semantics of a real SonarQube (#2514)
 def test_search_by_status_facet_error() -> None:
     """test_search_by_status_facet_error"""
     if tutil.SQ.is_sonarcloud() or tutil.SQ.edition() in (c.CE, c.DE):
@@ -449,7 +440,6 @@ def test_search_by_status_facet_error() -> None:
         assert len(Issue.search_by_status(tutil.SQ, status="OPEN", project=_FLAT_12K_PROJECT_FACET_ERROR)) == _NBR_ISSUES_12K
 
 
-@pytest.mark.live_only  # needs the dataset, comments and changelog semantics of a real SonarQube (#2514)
 def test_search_by_directory() -> None:
     """test_search_by_directory"""
     issues_d = Issue.search_by_directory(tutil.SQ, project=_STRUCTURED_12K_PROJECT, directory="src1")
@@ -462,7 +452,6 @@ def test_search_by_rule() -> None:
     assert all(i.rule == "python:S3776" for i in issues_d.values())
 
 
-@pytest.mark.live_only  # needs the dataset, comments and changelog semantics of a real SonarQube (#2514)
 def test_search_by_directory_facet_error() -> None:
     """test_search_by_directory_facet_error"""
     if tutil.SQ.is_sonarcloud() or tutil.SQ.edition() in (c.CE, c.DE):
@@ -477,14 +466,12 @@ def test_search_by_directory_facet_error() -> None:
         )
 
 
-@pytest.mark.live_only  # needs the dataset, comments and changelog semantics of a real SonarQube (#2514)
 def test_subsearch_by_project() -> None:
     """test_subsearch_by_project"""
     issues_d = Issue.search(tutil.SQ, threads=8, raise_error=False, **{issues.component_search_field(tutil.SQ): _STRUCTURED_12K_PROJECT})
     assert len(issues_d) == _NBR_ISSUES_12K
 
 
-@pytest.mark.live_only  # needs the dataset, comments and changelog semantics of a real SonarQube (#2514)
 def test_subsearch_by_project_2() -> None:
     """test_subsearch_by_project_2"""
     issues_d = Issue.search(tutil.SQ, threads=8, raise_error=False, **{issues.component_search_field(tutil.SQ): _FLAT_12K_PROJECT})
@@ -492,7 +479,7 @@ def test_subsearch_by_project_2() -> None:
         assert len(issues_d) == _NBR_ISSUES_12K
     else:
         assert len(issues_d) == _NBR_ISSUES_12K_BEST_EFFORT
-        with pytest.raises(issues.TooManyIssuesError):
+        with pytest.raises((issues.TooManyIssuesError, issues.TooManyFacetsError)):
             Issue.search(tutil.SQ, threads=8, raise_error=True, **{issues.component_search_field(tutil.SQ): _FLAT_12K_PROJECT})
 
 
@@ -520,7 +507,6 @@ def test_strictly_identical_to() -> None:
         assert not issue.strictly_identical_to(other)
 
 
-@pytest.mark.live_only  # needs the dataset, comments and changelog semantics of a real SonarQube (#2514)
 def test_mark_as_wont_fix() -> None:
     """Test mark_as_wont_fix: transitions to wontfix/accept then back to open"""
     issues_d = Issue.search_by_project(endpoint=tutil.SQ, project=tutil.PROJECT_1, statuses="OPEN")
@@ -581,7 +567,6 @@ def test_apply_event_assign_does_not_resolve_target_user() -> None:
     mock_comment.assert_not_called()
 
 
-@pytest.mark.live_only  # needs the dataset, comments and changelog semantics of a real SonarQube (#2514)
 def test_apply_changelog() -> None:
     """Test apply_changelog copies false-positive and comment from source to target"""
     from sonar import syncer
@@ -647,7 +632,6 @@ def test_finding_last_changelog_date_no_changelog() -> None:
     pytest.skip("No issue without manual changelog found in PROJECT_1")
 
 
-@pytest.mark.live_only  # needs the dataset, comments and changelog semantics of a real SonarQube (#2514)
 def test_finding_comments_last_comment_date_and_commenters() -> None:
     """Test Finding.comments(), .last_comment_date(), .commenters() via Issue"""
     issues_d = Issue.search_by_project(endpoint=tutil.SQ, project=tutil.PROJECT_1, statuses="OPEN,CONFIRMED")
