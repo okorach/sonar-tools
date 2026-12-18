@@ -23,10 +23,14 @@ To fake more APIs, register more handlers with @route in a module imported by __
 from __future__ import annotations
 
 import itertools
+import json
 import math
+from pathlib import Path
 from typing import Any
 
 from .server import ApiError, FakeSonarQube, Request, route, seeder
+
+_SIF_TEMPLATE = Path(__file__).resolve().parents[2] / "files" / "sif1.json"
 
 
 def paginate(req: Request, field_name: str, items: list[Any], v2: bool = False) -> dict[str, Any]:
@@ -64,13 +68,18 @@ def system_status(fake: FakeSonarQube, _: Request) -> dict[str, str]:
 
 @route("GET", "/api/system/info")
 def system_info(fake: FakeSonarQube, _: Request) -> dict[str, Any]:
-    """System info"""
-    return {
-        "System": {"Server ID": "fake-server-id", "Version": fake.profile.version_str(), "Edition": fake.edition.capitalize()},
-        "Statistics": {"edition": fake.edition},
-        "Database": {"Database": "PostgreSQL", "Database Version": "15.4"},
-        "Plugins": {"python": "5.9.0.12345 (Python Code Quality and Security)", "java": "8.9.0.12345 (Java Code Quality and Security)"},
+    """System info (SIF): a real SIF of a healthy Enterprise Edition server, with the identity of this fake"""
+    info: dict[str, Any] = json.loads(_SIF_TEMPLATE.read_text(encoding="utf-8"))
+    info["System"] |= {
+        "Server ID": "fake-server-id",
+        "Version": fake.profile.version_str(),
+        "Edition": fake.edition.capitalize(),
+        "Start Time": "2026-01-01T00:00:00+0000",
     }
+    info["Statistics"] = info.get("Statistics", {}) | {"edition": fake.edition}
+    info["Database"] = info.get("Database", {}) | {"Database": "PostgreSQL", "Database Version": "15.4"}
+    info["Plugins"] = {"python": "5.9.0.12345 (Python Code Quality and Security)", "java": "8.9.0.12345 (Java Code Quality and Security)"}
+    return info
 
 
 @route("GET", "/api/navigation/global")

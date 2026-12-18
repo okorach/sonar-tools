@@ -45,7 +45,6 @@ def __verify_support() -> bool:
     return tutil.verify_support(__SUPPORTED_EDITIONS, App.get_object, endpoint=tutil.SQ, key=NON_EXISTING_KEY)
 
 
-@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_get_object() -> None:
     """Test get_object and verify that if requested twice the same object is returned"""
     if not __verify_support():
@@ -78,7 +77,6 @@ def test_search() -> None:
             previous_app_date = app_date
 
 
-@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_get_object_non_existing() -> None:
     """Test exception raised when providing non existing portfolio key"""
     if not __verify_support():
@@ -88,7 +86,6 @@ def test_get_object_non_existing() -> None:
     assert str(e.value).endswith(f"Application '{NON_EXISTING_KEY}' not found")
 
 
-@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_exists(get_test_app: Generator[App]) -> None:
     """Test exist"""
     if not __verify_support():
@@ -98,7 +95,6 @@ def test_exists(get_test_app: Generator[App]) -> None:
     assert not apps.Application.exists(endpoint=tutil.SQ, key=NON_EXISTING_KEY)
 
 
-@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_create_delete(get_test_app: Generator[App]) -> None:
     """Test portfolio create delete"""
     if not __verify_support():
@@ -118,7 +114,6 @@ def test_create_delete(get_test_app: Generator[App]) -> None:
     assert not apps.Application.exists(endpoint=tutil.SQ, key=key)
 
 
-@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_permissions_1(get_test_app: Generator[App]) -> None:
     """Test permissions"""
     if not __verify_support():
@@ -132,7 +127,6 @@ def test_permissions_1(get_test_app: Generator[App]) -> None:
     )
 
 
-@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_get_projects() -> None:
     """test_get_projects"""
     if not __verify_support():
@@ -143,7 +137,6 @@ def test_get_projects() -> None:
     assert len(obj.projects()) == count
 
 
-@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_get_branches() -> None:
     """test_get_projects"""
     if not __verify_support():
@@ -154,7 +147,6 @@ def test_get_branches() -> None:
     assert len(obj.branches()) == count
 
 
-@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_no_audit(get_test_app: Generator[App]) -> None:
     """Check stop fast when audit params are disabled"""
     if not __verify_support():
@@ -168,7 +160,6 @@ def test_no_audit(get_test_app: Generator[App]) -> None:
     assert len(obj._audit_singleton({"audit.applications.singleton": False})) == 0
 
 
-@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_search_by_name() -> None:
     """test_search_by_name"""
     if not __verify_support():
@@ -181,7 +172,6 @@ def test_search_by_name() -> None:
     assert obj == first_app
 
 
-@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_set_tags(get_test_app: Generator[App]) -> None:
     """test_set_tags"""
     if not __verify_support():
@@ -197,7 +187,6 @@ def test_set_tags(get_test_app: Generator[App]) -> None:
     assert not obj.set_tags(None)
 
 
-@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_not_found(get_test_app: Generator[App]) -> None:
     """test_not_found"""
     if not __verify_support():
@@ -208,7 +197,6 @@ def test_not_found(get_test_app: Generator[App]) -> None:
         obj.refresh()
 
 
-@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_already_exists(get_test_app: Generator[App]) -> None:
     if not __verify_support():
         pytest.skip(__UNSUPPORTED_MESSAGE)
@@ -217,7 +205,6 @@ def test_already_exists(get_test_app: Generator[App]) -> None:
         _ = App.create(endpoint=tutil.SQ, key=obj.key, name="Foo Bar")
 
 
-@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_branch_exists(get_test_app: Generator[App]) -> None:
     if not __verify_support():
         pytest.skip(__UNSUPPORTED_MESSAGE)
@@ -226,7 +213,6 @@ def test_branch_exists(get_test_app: Generator[App]) -> None:
     assert not obj.branch_exists("non-existing")
 
 
-@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_branch_is_main(get_test_app: Generator[App]) -> None:
     if not __verify_support():
         pytest.skip(__UNSUPPORTED_MESSAGE)
@@ -236,7 +222,6 @@ def test_branch_is_main(get_test_app: Generator[App]) -> None:
         obj.branch_is_main("non-existing")
 
 
-@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_get_issues_empty_application(get_test_app: Generator[App]) -> None:
     if not __verify_support():
         pytest.skip(__UNSUPPORTED_MESSAGE)
@@ -244,7 +229,6 @@ def test_get_issues_empty_application(get_test_app: Generator[App]) -> None:
     assert len(app.get_issues()) == 0
 
 
-@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_get_issues() -> None:
     if not __verify_support():
         pytest.skip(__UNSUPPORTED_MESSAGE)
@@ -255,7 +239,6 @@ def test_get_issues() -> None:
     assert len(app.get_issues(branch="main")) == main_br_count
 
 
-@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_get_issues_on_non_existing_branch() -> None:
     if not __verify_support():
         pytest.skip(__UNSUPPORTED_MESSAGE)
@@ -264,7 +247,6 @@ def test_get_issues_on_non_existing_branch() -> None:
         app.get_issues(branch="non-existing")
 
 
-@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_get_hotspots() -> None:
     if not __verify_support():
         pytest.skip(__UNSUPPORTED_MESSAGE)
@@ -274,7 +256,7 @@ def test_get_hotspots() -> None:
     assert len(app.get_hotspots(branch="main")) == main_br_count
 
 
-@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
+@pytest.mark.live_only  # SonarQube 9.9 application hotspots search semantic not faked (#2523)
 def test_get_hotspots_on_non_existing_branch() -> None:
     if not __verify_support():
         pytest.skip(__UNSUPPORTED_MESSAGE)
@@ -288,7 +270,6 @@ def test_audit_disabled() -> None:
     assert len(apps.audit(tutil.SQ, {"audit.applications": False})) == 0
 
 
-@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_app_branches(get_test_app: Generator[App]) -> None:
     if not __verify_support():
         pytest.skip(__UNSUPPORTED_MESSAGE)
@@ -355,7 +336,6 @@ def test_app_branches(get_test_app: Generator[App]) -> None:
     assert obj.main_branch().name == APP_BRANCH_MAIN
 
 
-@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_remove_project(get_test_app: Generator[App]) -> None:
     """Test removing a project from an application"""
     if not __verify_support():

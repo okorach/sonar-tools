@@ -27,7 +27,7 @@ import sonar.util.misc as util
 import sonar.util.update_center as uc
 
 
-@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
+@pytest.mark.live_only  # needs internet access or SonarQube Cloud (#2523)
 def test_get_upd_center_data():
     upd = uc.get_update_center_properties()
     assert len(upd) > 0
@@ -44,7 +44,7 @@ def test_lta():
         assert ltas == [(2025, 4), (2026, 1), (2026, 5)]
 
 
-@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
+@pytest.mark.live_only  # needs internet access or SonarQube Cloud (#2523)
 def test_latest():
     """Test the LATEST"""
     now = datetime.datetime.now()
@@ -56,7 +56,7 @@ def test_latest():
     assert uc.get_latest()[:2] == (year, digit)
 
 
-@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
+@pytest.mark.live_only  # needs internet access or SonarQube Cloud (#2523)
 def test_release_date():
     """Test the release date"""
     dates = {"10.2": "2023-09-01", "5.4": "2016-03-08", "8.0": "2019-10-16", "9.7.1": "2022-10-28", "2025.2": "2025-03-26", "25.2": "2025-02-03"}

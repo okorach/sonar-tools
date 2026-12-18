@@ -41,20 +41,17 @@ import sonar.errcodes as e
 CMD = "sonar-audit.py"
 
 
-@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_sif_broken(csv_file: Generator[str]) -> None:
     """test_sif_broken"""
     assert tutil.run_cmd(audit.main, f"{CMD} --{opt.REPORT_FILE} {csv_file} --sif {tutil.FILES_ROOT}/sif_broken.json") == e.SIF_AUDIT_ERROR
 
 
-@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_sif_non_existing(csv_file: Generator[str]) -> None:
     """test_sif_non_existing"""
     non_existing_file = f"{tutil.FILES_ROOT}/sif_non_existing.json"
     assert tutil.run_cmd(audit.main, f"{CMD} --{opt.REPORT_FILE} {csv_file} --sif {non_existing_file}") == e.SIF_AUDIT_ERROR
 
 
-@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_sif_not_readable(json_file: Generator[str]) -> None:
     """test_sif_not_readable"""
     unreadable_file = f"{tutil.FILES_ROOT}/sif_not_readable.json"
@@ -65,35 +62,30 @@ def test_sif_not_readable(json_file: Generator[str]) -> None:
     os.chmod(unreadable_file, current_permissions)
 
 
-@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_audit_sif(csv_file: Generator[str]) -> None:
     """test_audit_sif"""
     cmd = f"{CMD} --sif {tutil.FILES_ROOT}/sif1.json --{opt.REPORT_FILE} {csv_file}"
     assert tutil.run_cmd(audit.main, cmd) == e.OK
 
 
-@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_audit_sif_dce1(csv_file: Generator[str]) -> None:
     """test_audit_sif_dce1"""
     cmd = f"{CMD} --sif {tutil.FILES_ROOT}/sif.dce.1.json --{opt.REPORT_FILE} {csv_file}"
     assert tutil.run_cmd(audit.main, cmd) == e.OK
 
 
-@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_audit_sif_dce3(csv_file: Generator[str]) -> None:
     """test_audit_sif_dce1"""
     cmd = f"{CMD} --sif {tutil.FILES_ROOT}/sif.dce.2.json --{opt.REPORT_FILE} {csv_file}"
     assert tutil.run_cmd(audit.main, cmd) == e.OK
 
 
-@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_sif_1(csv_file: Generator[str]) -> None:
     """test_sif_1"""
     cmd = f"{CMD} --sif {tutil.FILES_ROOT}/sif1.json --{opt.REPORT_FILE} {csv_file}"
     assert tutil.run_cmd(audit.main, cmd) == e.OK
 
 
-@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_sif_2(json_file: Generator[str]) -> None:
     """test_sif_2"""
     cmd = f"{CMD} --sif {tutil.FILES_ROOT}/sif2.json --{opt.REPORT_FILE} {json_file}"

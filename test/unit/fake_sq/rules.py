@@ -264,4 +264,5 @@ def qp_search_groups(fake: FakeSonarQube, req: Request) -> dict[str, Any]:
 @route("GET", "/api/system/logs")
 def system_logs(fake: FakeSonarQube, req: Request) -> str:
     """Server logs"""
-    return f"2026.01.01 00:00:00 INFO  web[][o.s.s.a.TomcatAccessLog] fake {req.params.get('name', 'app')} log\n"
+    name = req.params.get("name", "app")
+    return f"2026.01.01 00:00:00 INFO  web[][o.s.s.a.TomcatAccessLog] fake {name} log\n2026.01.01 00:00:01 WARN  web[][o.s.s.a.Fake] a warning in the {name} log\n"

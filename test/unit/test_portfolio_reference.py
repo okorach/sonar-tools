@@ -32,7 +32,6 @@ EXISTING_PORTFOLIO = "CORP-INSURANCE"
 REF_PORTFOLIO = "CORP-INSURANCE-HEALTH"
 
 
-@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_get_object_from_root() -> None:
     """Test get_object and verify that if requested twice the same object is returned"""
     if tutil.SQ.edition() not in c.EDITIONS_SUPPORTING_PORTFOLIOS:
@@ -46,7 +45,6 @@ def test_get_object_from_root() -> None:
     assert str(ref_pf) == f"Portfolio reference '{EXISTING_PORTFOLIO}:{REF_PORTFOLIO}'"
 
 
-@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_get_object() -> None:
     """Test get_object method"""
     if tutil.SQ.edition() not in c.EDITIONS_SUPPORTING_PORTFOLIOS:

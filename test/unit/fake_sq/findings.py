@@ -27,6 +27,7 @@ from collections import Counter
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
 
+from .aggregations import projects_of
 from .routes import require
 from .server import ApiError, FakeSonarQube, Request, route, seeder
 
@@ -185,13 +186,16 @@ def _parse_date(value: str) -> datetime:
     return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
 
 
-def _filters(req: Request) -> dict[str, Callable[[dict[str, Any]], bool]]:
+def _filters(fake: FakeSonarQube, req: Request) -> dict[str, Callable[[dict[str, Any]], bool]]:
     """One predicate per filter parameter present in the request, indexed by facet name when the filter has a facet"""
     p = req.params
     f: dict[str, Callable[[dict[str, Any]], bool]] = {}
     comps = _csv(req, "components") + _csv(req, "componentKeys") + _csv(req, "projects")
     if comps:
-        f["components"] = lambda i: any(i["project"] == c or i["component"] == c or i["component"].startswith(c + "/") for c in comps)
+        members = {c: projects_of(fake, c, p.get("branch")) or set() for c in comps}
+        f["components"] = lambda i: any(
+            i["project"] == c or i["project"] in members[c] or i["component"] == c or i["component"].startswith(c + "/") for c in comps
+        )
     for param, field_name, facet in (
         ("severities", "severity", "severities"),
         ("types", "type", "types"),
@@ -276,7 +280,7 @@ def _issue_json(issue: dict[str, Any], with_comments: bool) -> dict[str, Any]:
 @route("GET", "/api/issues/search")
 def issues_search(fake: FakeSonarQube, req: Request) -> dict[str, Any]:
     """Searches issues with filters, facets and paging"""
-    filters = _filters(req)
+    filters = _filters(fake, req)
     all_issues = list(fake.store.issues.values())
     found = [i for i in all_issues if all(f(i) for f in filters.values())]
     page, size = int(req.params.get("p", 1)), min(int(req.params.get("ps", 100)), 500)
@@ -474,10 +478,15 @@ def _hotspot_json(h: dict[str, Any]) -> dict[str, Any]:
 @route("GET", "/api/hotspots/search")
 def hotspots_search(fake: FakeSonarQube, req: Request) -> dict[str, Any]:
     """Searches security hotspots"""
+    if "project" in req.params:
+        projects_of(fake, req.params["project"], req.params.get("branch"))  # 404 on an unknown application branch
     found = [
         h
         for h in fake.store.hotspots.values()
-        if req.params.get("project") in (None, h["project"])
+        if (
+            req.params.get("project") in (None, h["project"])
+            or h["project"] in (projects_of(fake, req.params["project"], req.params.get("branch")) or ())
+        )
         and req.params.get("status") in (None, h["status"])
         and req.params.get("resolution") in (None, h["resolution"])
         and ("hotspots" not in req.params or h["key"] in _csv(req, "hotspots"))

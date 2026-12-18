@@ -65,7 +65,7 @@ def test_org_search() -> None:
     assert MY_ORG_2 in org_list
 
 
-@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
+@pytest.mark.live_only  # needs internet access or SonarQube Cloud (#2523)
 def test_org_get_non_existing() -> None:
     """test_org_search_sq"""
     with pytest.raises(exceptions.ObjectNotFound):

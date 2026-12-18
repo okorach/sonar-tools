@@ -61,6 +61,7 @@ class Request:
     body: Any = None  #: parsed JSON body, if any
     token: Optional[str] = None
     path_params: dict[str, str] = field(default_factory=dict)  #: values of the {placeholders} of a pattern route
+    multi: dict[str, list[str]] = field(default_factory=dict)  #: every value of each parameter, for the repeated ones
 
 
 @dataclass
@@ -144,6 +145,13 @@ class Store:
     quality_gates: dict[str, dict[str, Any]] = field(default_factory=dict)  #: by name
     quality_profiles: dict[str, dict[str, Any]] = field(default_factory=dict)  #: by key
     languages: dict[str, str] = field(default_factory=dict)  #: language key -> name
+    applications: dict[str, dict[str, Any]] = field(default_factory=dict)  #: by key
+    portfolios: dict[str, dict[str, Any]] = field(default_factory=dict)  #: by key (including sub portfolios)
+    perms: dict[str, dict[str, dict[str, set[str]]]] = field(
+        default_factory=dict
+    )  #: component key ("" = global) -> users|groups -> name -> permissions
+    templates: dict[str, dict[str, Any]] = field(default_factory=dict)  #: permission templates by id
+    default_templates: dict[str, str] = field(default_factory=dict)  #: qualifier -> template id
     permissions: dict[str, dict[str, set[str]]] = field(default_factory=dict)  #: "<kind>:<object>" -> {"users": {...}, "groups": {...}}
     mqr_mode: str = "MQR"
     issues: dict[str, dict[str, Any]] = field(default_factory=dict)  #: by key
@@ -194,8 +202,12 @@ class FakeSonarQube:
         """Answers an HTTP request"""
         parts = urlsplit(url)
         query = dict(parse_qsl(parts.query))
+        multi: dict[str, list[str]] = {}
         if isinstance(params, str):
             params = parse_qsl(params)
+        if isinstance(params, (list, tuple)):
+            for k, v in params:
+                multi.setdefault(k, []).append(str(v))
         if isinstance(params, dict):
             query |= {k: ",".join(map(str, v)) if isinstance(v, (list, tuple)) else str(v) for k, v in params.items() if v is not None}
         elif isinstance(params, (list, tuple)):
@@ -212,7 +224,7 @@ class FakeSonarQube:
             query |= {k: str(v) for k, v in data.items() if v is not None}
         authz = (headers or {}).get("Authorization", "")
         token = authz.removeprefix("Bearer ") if authz.startswith("Bearer ") else (auth[0] if auth else None)
-        req = Request(method.upper(), parts.path, query, body, token)
+        req = Request(method.upper(), parts.path, query, body, token, multi=multi)
         self.requests.append(req)
         try:
             return self._dispatch(req, url)
