@@ -44,6 +44,7 @@ jobs:
             -m pytest test/unit/test_dependency_risks.py test/unit/test_utilities.py \
                       test/unit/test_sif.py test/unit/test_findings_refresh.py test/unit/test_lta.py test/unit/test_days_filters.py test/unit/test_hotspot_to_issue.py \
                       test/unit/test_logging.py::test_missing_log_filename \
+                      test/unit/test_rate_limiter.py test/unit/test_suspicious_paths.py test/unit/test_common_misc.py test/unit/test_measures_export.py test/unit/test_fake_sq.py \
             --junit-xml=build/xunit-results.xml
           poetry run coverage xml -o build/coverage.xml
       - name: Run update center tests (non blocking)
