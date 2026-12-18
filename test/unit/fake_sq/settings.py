@@ -50,6 +50,8 @@ _DEFINITIONS = (
     ("sonar.login.message", "TEXT", "", False, "general"),
     ("sonar.announcement.message", "TEXT", "", False, "general"),
     ("sonar.qualitygate.timeout", "INTEGER", "300", False, "general"),
+    ("sonar.technicalDebt.ratingGrid", "STRING", "0.05,0.1,0.2,0.5", True, "technicalDebt"),
+    ("sonar.technicalDebt.developmentCost", "INTEGER", "30", False, "technicalDebt"),
     ("sonar.lf.logoUrl", "STRING", "", False, "general"),
 )
 _INTERNAL = ("sonar.core.startTime", "sonar.plugins.risk.consent")

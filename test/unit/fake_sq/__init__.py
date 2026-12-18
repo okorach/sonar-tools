@@ -19,7 +19,7 @@
 #
 """Fake SonarQube Server so that unit tests run in CI without any SonarQube instance. See README.md"""
 
-from . import devops, findings, identity, projects, quality, routes, rules, settings  # noqa: F401  (registers the fake APIs and seeds)
+from . import aggregations, devops, findings, identity, permissions, projects, quality, routes, rules, settings, aggregation_seeds  # noqa: F401  (registers the fake APIs and seeds)
 from .profiles import PROFILES, Profile
 from .server import ApiError, FakeSonarQube, Request, Store, install, route, seeder
 

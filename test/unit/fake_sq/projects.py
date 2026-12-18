@@ -24,11 +24,22 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
+from .aggregations import app_component_json, portfolio_component_json, projects_of
 from .routes import paginate, require
 from .server import ApiError, FakeSonarQube, Request, route, seeder
 
 LIVE_PROJECT = "okorach-oss_sonar-tools"
-NAMED_PROJECTS = (LIVE_PROJECT, "test:project1", "test:project2", "test:project3", "test:project4", "test:proyecto5", "TEST")
+NAMED_PROJECTS = (
+    LIVE_PROJECT,
+    "test:project1",
+    "test:project2",
+    "test:project3",
+    "test:project4",
+    "test:proyecto5",
+    "TEST",
+    "demo:java-security",
+    "test:carbon",
+)
 BRANCHES = ("develop", "release-3.x", "feature/new-feature", "release-2.x")
 NBR_BULK_PROJECTS = 80
 _DATE = "2026-12-01T10:00:00+0000"
@@ -233,6 +244,9 @@ def projects_search(fake: FakeSonarQube, req: Request) -> dict[str, Any]:
 def components_search_projects(fake: FakeSonarQube, req: Request) -> dict[str, Any]:
     """Searches projects (as in the Projects page)"""
     q = req.params.get("q", "").lower()
+    if "qualifier = APP" in req.params.get("filter", ""):
+        apps = [app_component_json(a) for k, a in sorted(fake.store.applications.items()) if q in k.lower() or q in a["name"].lower()]
+        return paginate(req, "components", apps)
     items = [_proj_json(p) | {"organization": None} for k, p in sorted(fake.store.projects.items()) if q in k.lower() or q in p["name"].lower()]
     return paginate(req, "components", items)
 
@@ -257,8 +271,10 @@ def projects_update_key(fake: FakeSonarQube, req: Request) -> None:
 
 @route("POST", "/api/projects/update_visibility")
 def projects_update_visibility(fake: FakeSonarQube, req: Request) -> None:
-    """Changes the visibility of a project"""
-    _proj(fake, require(req, "project"))["visibility"] = require(req, "visibility")
+    """Changes the visibility of a project, application or portfolio"""
+    key = require(req, "project")
+    target = fake.store.applications.get(key) or fake.store.portfolios.get(key) or _proj(fake, key)
+    target["visibility"] = require(req, "visibility")
 
 
 @route("POST", "/api/projects/set_contains_ai_code")
@@ -275,14 +291,22 @@ def project_tags_set(fake: FakeSonarQube, req: Request) -> None:
 
 @route("GET", "/api/components/show")
 def components_show(fake: FakeSonarQube, req: Request) -> dict[str, Any]:
-    """Shows a project (components of other qualifiers are not faked yet)"""
+    """Shows a project, application or portfolio"""
+    if (key := req.params.get("component", "")) in fake.store.applications:
+        return {"component": app_component_json(fake.store.applications[key]), "ancestors": []}
+    if key in fake.store.portfolios:
+        return {"component": portfolio_component_json(fake.store.portfolios[key], fake), "ancestors": []}
     proj, branch = _component(fake, req)
     return {"component": _proj_json(proj) | ({"analysisDate": branch["analysisDate"]} if "analysisDate" in branch else {}), "ancestors": []}
 
 
 @route("GET", "/api/navigation/component")
 def navigation_component(fake: FakeSonarQube, req: Request) -> dict[str, Any]:
-    """Navigation data of a project, used by sonar-tools to refresh a project"""
+    """Navigation data of a project, application or portfolio, used by sonar-tools to refresh an object"""
+    if (key := req.params.get("component", "")) in fake.store.applications:
+        return app_component_json(fake.store.applications[key]) | {"extensions": []}
+    if key in fake.store.portfolios:
+        return portfolio_component_json(fake.store.portfolios[key], fake) | {"extensions": []}
     proj, branch = _component(fake, req)
     data = {"key": proj["key"], "name": proj["name"], "qualifier": "TRK", "visibility": proj["visibility"], "qualityProfiles": [], "extensions": []}
     return data | ({"analysisDate": branch["analysisDate"], "version": "1.0"} if "analysisDate" in branch else {})
@@ -443,7 +467,15 @@ def metrics_search(fake: FakeSonarQube, req: Request) -> dict[str, Any]:
 
 @route("GET", "/api/measures/component")
 def measures_component(fake: FakeSonarQube, req: Request) -> dict[str, Any]:
-    """Measures of a project or branch"""
+    """Measures of a project, branch, application or portfolio"""
+    if (key := req.params.get("component", "")) in fake.store.applications or key in fake.store.portfolios:
+        wanted = [k for k in req.params.get("metricKeys", "").split(",") if k]
+        known = {m for p in projects_of(fake, key) or () for m in fake.store.projects[p]["measures"]}
+        wanted = [k for k in wanted if k in known]
+        sums = {k: f"{sum(float(fake.store.projects[p]['measures'].get(k, 0) or 0) for p in projects_of(fake, key) or ()):.0f}" for k in wanted}
+        qualifier = "APP" if key in fake.store.applications else "VW"
+        name = (fake.store.applications.get(key) or fake.store.portfolios[key])["name"]
+        return {"component": {"key": key, "name": name, "qualifier": qualifier, "measures": [{"metric": k, "value": v} for k, v in sums.items()]}}
     proj, _ = _component(fake, req)
     wanted = [k for k in req.params.get("metricKeys", "").split(",") if k]
     measures = [{"metric": k, "value": v} for k, v in proj["measures"].items() if not wanted or k in wanted]
@@ -514,21 +546,3 @@ def branches_ai_code_assurance(fake: FakeSonarQube, req: Request) -> dict[str, s
     """AI code assurance level of a branch"""
     _component(fake, req, "project")
     return {"aiCodeAssurance": "NONE"}
-
-
-@route("GET", "/api/permissions/users")
-def permissions_users(fake: FakeSonarQube, req: Request) -> dict[str, Any]:
-    """Users with permissions on a project (none in the fake)"""
-    return paginate(req, "users", [])
-
-
-@route("GET", "/api/permissions/groups")
-def permissions_groups(fake: FakeSonarQube, req: Request) -> dict[str, Any]:
-    """Groups with permissions on a project (none in the fake)"""
-    return paginate(req, "groups", [])
-
-
-@route("GET", "/api/views/search", editions=("enterprise", "datacenter"))
-def views_search(fake: FakeSonarQube, req: Request) -> dict[str, Any]:
-    """Portfolios and applications (none in the fake yet)"""
-    return paginate(req, "components", [])

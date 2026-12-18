@@ -46,7 +46,7 @@ CLIS_DATA = [
 ]
 
 
-@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
+@pytest.mark.live_only  # depends on the live test dataset, not reproduced by the fake yet (#2523)
 def test_import(json_file: Generator[str]) -> None:
     """test_import"""
     cmd = f"projects_cli.py {tutil.SQS_OPTS} --{opt.EXPORT} --{opt.REPORT_FILE} {json_file} --{opt.KEY_REGEXP} {tutil.PROJECT_1}"
@@ -105,7 +105,7 @@ def test_bad_project_key(json_file: Generator[str]):
             continue
 
 
-@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
+@pytest.mark.live_only  # depends on the live test dataset, not reproduced by the fake yet (#2523)
 def test_analyzed_after(csv_file: Generator[str]) -> None:
     """test_analyzed_after"""
     cutoff = (datetime.now(timezone.utc) - timedelta(days=30)).date()

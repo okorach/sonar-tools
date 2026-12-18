@@ -33,7 +33,6 @@ from credentials import ORGANIZATION
 CMD = f"sonar-findings-export.py {tutil.SQS_OPTS}"
 
 
-@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
 def test_export_portfolios_findings(csv_file: Generator[str]) -> None:
     """test_export_portfolios_findings"""
     cmd = f"{CMD} --portfolios --{opt.KEY_REGEXP} Banking --{opt.REPORT_FILE} {csv_file}"

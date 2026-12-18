@@ -39,7 +39,7 @@ def test_housekeeper() -> None:
         assert tutil.run_cmd(housekeeper.main, f"{CMD} {tutil.SQS_OPTS} {opts}") == errcodes.OK
 
 
-@pytest.mark.live_only  # needs applications, portfolios, SIF, permissions or update center data not faked yet (#2523)
+@pytest.mark.live_only  # depends on the live test dataset, not reproduced by the fake yet (#2523)
 def test_keep_branches_override(csv_file: Generator[str]) -> None:
     """test_keep_branches_override"""
     if tutil.SQ.edition() == "community":
