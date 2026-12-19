@@ -46,6 +46,7 @@ TOKEN_TARGET = "tokenTarget"
 
 ORG_SHORT = "o"
 ORG = "organization"
+ENTERPRISE = "enterprise"
 ORG_TARGET_SHORT = "O"
 ORG_TARGET = "organizationTarget"
 
@@ -230,8 +231,12 @@ def parse_and_check(parser: ArgumentParser, logger_name: Optional[str] = None, v
     if not kwargs[SKIP_VERSION_CHECK] and random.randrange(10) == 0:
         sutil.check_last_version("https://pypi.org/simple/sonar-tools")
     kwargs.pop(SKIP_VERSION_CHECK, None)
-    if sutil.is_sonarcloud_url(kwargs[URL]) and kwargs[ORG] is None:
-        raise ArgumentsError(f"Organization (-{ORG_SHORT}) option is mandatory for SonarQube Cloud")
+    if kwargs.get(ENTERPRISE) and kwargs[ORG]:
+        raise ArgumentsError(f"Options --{ENTERPRISE} and -{ORG_SHORT} are mutually exclusive")
+    if kwargs.get(ENTERPRISE) and not sutil.is_sonarcloud_url(kwargs[URL]):
+        raise ArgumentsError(f"Option --{ENTERPRISE} is only supported for SonarQube Cloud")
+    if sutil.is_sonarcloud_url(kwargs[URL]) and kwargs[ORG] is None and not kwargs.get(ENTERPRISE):
+        raise ArgumentsError(f"Organization (-{ORG_SHORT}) option is mandatory for SonarQube Cloud (or use --{ENTERPRISE})")
     if URL_TARGET in kwargs and kwargs[URL_TARGET] is None:
         kwargs[URL_TARGET] = kwargs[URL]
     if TOKEN_TARGET in kwargs and kwargs[TOKEN_TARGET] is None:
