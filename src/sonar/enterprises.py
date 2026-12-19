@@ -23,6 +23,7 @@
 from __future__ import annotations
 
 import json
+from urllib.parse import urlparse
 from typing import TYPE_CHECKING, Any
 
 import sonar.logging as log
@@ -32,13 +33,18 @@ if TYPE_CHECKING:
     from sonar.platform import Platform
     from sonar.util.types import ApiPayload, ObjectJsonRepr
 
-_BASE_URL = "https://api.sonarcloud.io"
 _ENTERPRISES_API = "/enterprises/enterprises"
 _ORGANIZATIONS_API = "/enterprises/enterprise-organizations"
 _PORTFOLIOS_API = "/enterprises/portfolios"
 _NOT_SUPPORTED = "Enterprises only exist in SonarQube Cloud"
 
 _PORTFOLIO_EXPORTED_FIELDS = ("name", "description", "visibility", "selection", "projects", "tags", "regexp")
+
+
+def api_base_url(endpoint: Platform) -> str:
+    """Returns the host serving the v2 APIs of the SonarQube Cloud instance (api.sonarcloud.io, api.sc-staging.io, ...)"""
+    parsed = urlparse(endpoint.local_url)
+    return f"{parsed.scheme}://api.{parsed.hostname}"
 
 
 class Enterprise:
@@ -55,7 +61,7 @@ class Enterprise:
 
     @staticmethod
     def __get(endpoint: Platform, api: str, **params: Any) -> Any:
-        return json.loads(endpoint.get(api, params=params, base_url=_BASE_URL).text)
+        return json.loads(endpoint.get(api, params=params, base_url=api_base_url(endpoint)).text)
 
     @classmethod
     def get_object(cls, endpoint: Platform, key: str) -> Enterprise:

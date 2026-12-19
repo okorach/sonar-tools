@@ -38,6 +38,7 @@ def _resp(data: object) -> SimpleNamespace:
 def _endpoint(answers: dict[str, object]) -> MagicMock:
     ep = MagicMock()
     ep.is_sonarcloud.return_value = True
+    ep.local_url = "https://sonarcloud.io"
     ep.get.side_effect = lambda api, **_: _resp(answers[api])
     return ep
 
@@ -105,3 +106,17 @@ def test_enterprise_option_errors() -> None:
     # Exclusive with organization
     cmd = f"sonar-config -u https://sonarcloud.io -t {token} --enterprise acme -o org --export -f /tmp/x.json"
     assert tutil.run_cmd(config.main, cmd) == e.ARGS_ERROR
+
+
+@pytest.mark.parametrize(
+    "url,expected",
+    [
+        ("https://sonarcloud.io", "https://api.sonarcloud.io"),
+        ("https://sc-staging.io", "https://api.sc-staging.io"),
+        ("https://sonarqube.us", "https://api.sonarqube.us"),
+    ],
+)
+def test_api_base_url(url: str, expected: str) -> None:
+    ep = MagicMock()
+    ep.local_url = url
+    assert enterprises.api_base_url(ep) == expected
