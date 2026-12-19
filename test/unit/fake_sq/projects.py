@@ -39,6 +39,11 @@ NAMED_PROJECTS = (
     "TEST",
     "demo:java-security",
     "test:carbon",
+    "12k-issues-flat-100-files",
+    "12k-issues-flat-120-files",
+    "12k-issues-2-dirs",
+    "TESTSYNC",
+    "test:juice-shop",
 )
 BRANCHES = ("develop", "release-3.x", "feature/new-feature", "release-2.x")
 NBR_BULK_PROJECTS = 80
@@ -182,6 +187,16 @@ def seed_projects(fake: FakeSonarQube) -> None:
         proj["measures"] |= {"ncloc": str(12000 + i * 1000)}
         proj["tags"] = ["tests", "fake"]
         if key == LIVE_PROJECT and fake.edition != "community":
+            for pr in ("5", "7"):
+                proj["pull_requests"][pr] = {
+                    "key": pr,
+                    "title": f"Fake pull request {pr}",
+                    "branch": f"feature-{pr}",
+                    "base": "master",
+                    "status": {"qualityGateStatus": "OK"},
+                    "analysisDate": _DATE,
+                    "target": "master",
+                }
             proj["branches"]["master"] = proj["branches"].pop("main") | {"name": "master"}
     for i in range(NBR_BULK_PROJECTS):
         new_project(fake, f"bulk-project-{i:03d}", analyzed=True)

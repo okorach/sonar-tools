@@ -552,6 +552,7 @@ class Issue(findings.Finding):
         try:
             api, _, params, _ = self.endpoint.api.get_details(self, Oper.DELETE_COMMENT, comment=comment_key)
             self.post(api, params=params)
+            self.refresh()
             self._comments = None
             return True
         except exceptions.SonarException:

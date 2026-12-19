@@ -55,7 +55,7 @@ def test_invalid_token(fake_sq: FakeSonarQube) -> None:
 def test_no_network() -> None:
     """With the fake installed, hosts that are not faked cannot be reached"""
     with install(FakeSonarQube("latest")), pytest.raises(requests.ConnectionError):
-        requests.get("http://localhost:9000/api/server/version", timeout=1)
+        requests.get("http://localhost:9999/api/server/version", timeout=1)
 
 
 def test_api_version_gating(fake_sq: FakeSonarQube) -> None:

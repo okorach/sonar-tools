@@ -34,13 +34,14 @@ _NAMED = (
     ("python:S5655", "py", "BUG", "CRITICAL", "Function arguments should be passed only once"),
     ("python:S2077", "py", "VULNERABILITY", "BLOCKER", "Formatting SQL queries is security-sensitive"),
     ("python:FunctionComplexity", "py", "CODE_SMELL", "MAJOR", "Functions should not be too complex"),
+    ("python:S4790", "py", "SECURITY_HOTSPOT", "CRITICAL", "Using weak hashing algorithms is security-sensitive"),
     ("java:S127", "java", "CODE_SMELL", "MAJOR", "A loop's counter should not be assigned within the loop body"),
     ("java:S1135", "java", "CODE_SMELL", "INFO", "Track uses of TODO tags"),
     ("java:S2259", "java", "BUG", "MAJOR", "Null pointers should not be dereferenced"),
     ("javascript:S1481", "js", "CODE_SMELL", "MINOR", "Unused local variables should be removed"),
     ("csharpsquid:S1135", "cs", "CODE_SMELL", "INFO", "Track uses of TODO tags"),
 )
-_QUALITY = {"CODE_SMELL": "MAINTAINABILITY", "BUG": "RELIABILITY", "VULNERABILITY": "SECURITY"}
+_QUALITY = {"CODE_SMELL": "MAINTAINABILITY", "BUG": "RELIABILITY", "VULNERABILITY": "SECURITY", "SECURITY_HOTSPOT": "SECURITY"}
 _IMPACT = {"BLOCKER": "BLOCKER", "CRITICAL": "HIGH", "MAJOR": "MEDIUM", "MINOR": "LOW", "INFO": "INFO"}
 _BULK = {"py": 300, "java": 120, "js": 80, "ts": 60, "cs": 60, "web": 20, "xml": 10, "apex": 10}
 

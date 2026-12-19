@@ -117,7 +117,6 @@ def test_tune_params() -> None:
     assert tuned[opt.USE_FINDINGS] is False
 
 
-@pytest.mark.live_only  # needs the dataset, comments and changelog semantics of a real SonarQube (#2514)
 def test_export_max_facets(csv_file: Generator[str]) -> None:
     """test_export_max_facets"""
     cmd = f"{CMD} --{opt.REPORT_FILE} {csv_file} --{opt.NBR_THREADS} 16 --{opt.KEY_REGEXP} {_FLAT_12K_PROJECT_FACET_ERROR}"
@@ -162,7 +161,6 @@ def test_findings_export_dependency_risks_csv_contains_risks(csv_file: Generator
     assert nbr_rows > 0, "Expected at least one dependency risk row in the exported CSV"
 
 
-@pytest.mark.live_only  # needs the dataset, comments and changelog semantics of a real SonarQube (#2514)
 def test_wrong_opts(csv_file: Generator[str]) -> None:
     """test_wrong_opts"""
     for bad_opts in __WRONG_OPTS:
@@ -282,9 +280,10 @@ def test_findings_filter_on_invalid_status(csv_file: Generator[str]) -> None:
     assert tutil.run_cmd(findings_export.main, cmd) == e.WRONG_SEARCH_CRITERIA
 
 
-@pytest.mark.live_only  # filter semantics of 9.9 not faked yet (#2514)
 def test_findings_filter_on_in_sandbox_status(csv_file: Generator[str]) -> None:
     """test_findings_filter_on_in_sandbox_status"""
+    if tutil.SQ.version() < (10, 2, 0):
+        pytest.skip("IN_SANDBOX is not a status of SonarQube < 10.2, the unknown status filter is dropped by the search sanitization")
     cmd = f"{CMD} --{opt.REPORT_FILE} {csv_file} --{opt.STATUSES} IN_SANDBOX"
     assert tutil.run_cmd(findings_export.main, cmd) == e.OK
     nbr_lines = tutil.csv_nbr_lines(csv_file)
@@ -316,7 +315,6 @@ def test_findings_filter_on_hotspots_multi_1(csv_file: Generator[str]) -> None:
     assert tutil.csv_col_is_value(csv_file, "status", "ACKNOWLEDGED", "SAFE")
 
 
-@pytest.mark.live_only  # filter semantics of 9.9 not faked yet (#2514)
 def test_findings_filter_on_lang(csv_file: Generator[str]) -> None:
     """test_findings_filter_on_lang"""
     cmd = f"{CMD} --{opt.REPORT_FILE} {csv_file} --{opt.LANGUAGES} java,js"
@@ -333,7 +331,6 @@ def test_findings_filter_on_hotspot_type(csv_file: Generator[str]) -> None:
     assert tutil.csv_col_is_value(csv_file, col, idefs.TYPE_HOTSPOT)
 
 
-@pytest.mark.live_only  # needs the dataset, comments and changelog semantics of a real SonarQube (#2514)
 def test_findings_export(csv_file: Generator[str]) -> None:
     """test_findings_export"""
     # util.start_logging()
@@ -355,7 +352,6 @@ def test_findings_export_long(csv_file: Generator[str]) -> None:
         assert tutil.run_cmd(findings_export.main, f"{cmd_csv} {opts}") == e.OK
 
 
-@pytest.mark.live_only  # needs the dataset, comments and changelog semantics of a real SonarQube (#2514)
 def test_issues_count_0() -> None:
     """test_issues_count_0"""
     assert Issue.count(tutil.SQ) > _NBR_ISSUES_12K_BEST_EFFORT
@@ -367,7 +363,6 @@ def test_issues_count_1() -> None:
     assert Issue.count(tutil.SQ, severities=[idefs.MQR_SEVERITY_BLOCKER]) < int(total / 3)
 
 
-@pytest.mark.live_only  # needs the dataset, comments and changelog semantics of a real SonarQube (#2514)
 def test_issues_count_2() -> None:
     """test_issues_count_2"""
     total = Issue.count(tutil.SQ)
@@ -379,7 +374,6 @@ def test_issues_count_3() -> None:
     assert Issue.count(tutil.SQ, createdBefore="1970-01-08") == 0
 
 
-@pytest.mark.live_only  # needs the dataset, comments and changelog semantics of a real SonarQube (#2514)
 def test_search_issues_by_project() -> None:
     """test_search_issues_by_project"""
     # nb_issues = len(issues.Issue.search_by_project(endpoint=tutil.SQ, project_key=tutil.LIVE_PROJECT, search_findings=True))
@@ -389,13 +383,11 @@ def test_search_issues_by_project() -> None:
     assert len(issues.Issue.search_by_project(tutil.SQ, project=tutil.LIVE_PROJECT)) > nb_issues
 
 
-@pytest.mark.live_only  # needs the dataset, comments and changelog semantics of a real SonarQube (#2514)
 def test_search_many_issues_safe() -> None:
     """test_search_too_many_issues"""
     assert len(issues.Issue.search(tutil.SQ, raise_error=False)) > issues.Issue.MAX_SEARCH
 
 
-@pytest.mark.live_only  # needs the dataset, comments and changelog semantics of a real SonarQube (#2514)
 def test_search_many_issues_unsafe() -> None:
     """test_search_many_issues_unsafe"""
     with pytest.raises(issues.TooManyIssuesError):
@@ -415,7 +407,6 @@ def test_search_by_project() -> None:
             issues.Issue.search_by_project(tutil.SQ, project=tutil.LIVE_PROJECT, search_findings=True)
 
 
-@pytest.mark.live_only  # needs the dataset, comments and changelog semantics of a real SonarQube (#2514)
 def test_output_format_sarif(sarif_file: Generator[str]) -> None:
     """test_output_format_sarif"""
     cmd = f"{CMD} --{opt.REPORT_FILE} {sarif_file} -{opt.KEY_REGEXP_SHORT} {tutil.LIVE_PROJECT}"
@@ -443,7 +434,6 @@ def test_output_format_sarif(sarif_file: Generator[str]) -> None:
         assert issue["level"] in ("warning", "error")
 
 
-@pytest.mark.live_only  # needs the dataset, comments and changelog semantics of a real SonarQube (#2514)
 def test_output_format_json(json_file: Generator[str]) -> None:
     """test_output_format_json"""
     cmd = f"{CMD} --{opt.REPORT_FILE} {json_file} -{opt.KEY_REGEXP_SHORT} {tutil.LIVE_PROJECT}"
@@ -488,7 +478,6 @@ def test_output_format_branch(csv_file: Generator[str]) -> None:
         assert tutil.csv_col_is_value(csv_file, "projectKey", tutil.LIVE_PROJECT)
 
 
-@pytest.mark.live_only  # needs the dataset, comments and changelog semantics of a real SonarQube (#2514)
 def test_all_prs(csv_file: Generator[str]) -> None:
     """Tests that findings extport for all PRs of a project works"""
     cmd = f'{CMD} --{opt.REPORT_FILE} {csv_file} --{opt.KEY_REGEXP} {tutil.LIVE_PROJECT} --{opt.PULL_REQUESTS} ".+"'
@@ -519,7 +508,6 @@ def test_one_pr(csv_file: Generator[str]) -> None:
         assert tutil.csv_col_is_value(csv_file, "projectKey", tutil.LIVE_PROJECT)
 
 
-@pytest.mark.live_only  # needs the dataset, comments and changelog semantics of a real SonarQube (#2514)
 def test_12k_flat(csv_file: Generator[str]) -> None:
     """test_12k_flat"""
     cmd = f"{CMD} --{opt.REPORT_FILE} {csv_file} --{opt.KEY_REGEXP} {_FLAT_12K_PROJECT}"
@@ -530,7 +518,6 @@ def test_12k_flat(csv_file: Generator[str]) -> None:
     assert tutil.csv_nbr_lines(csv_file) == expected_nbr_lines
 
 
-@pytest.mark.live_only  # needs the dataset, comments and changelog semantics of a real SonarQube (#2514)
 def test_12k_structured(csv_file: Generator[str]) -> None:
     """test_12k_structured"""
     cmd = f"{CMD} --{opt.REPORT_FILE} {csv_file} --{opt.KEY_REGEXP} {_STRUCTURED_12K_PROJECT}"
