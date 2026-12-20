@@ -352,8 +352,8 @@ class Rule(SqObject):
                 raise exceptions.ObjectNotFound(key=lang_key, message=f"Language '{lang_key}' does not exist")
         log.info("Getting rules for %d languages", len(lang_list))
         rule_list: dict[str, Rule] = {}
-        # Groups languages by 15 to accelerate searches
-        lang_groups = [lang_list[i : i + 15] for i in range(0, len(lang_list), 10)]
+        # Groups languages by 15 to accelerate searches (groups must not overlap, else rules are fetched several times)
+        lang_groups = [lang_list[i : i + 15] for i in range(0, len(lang_list), 15)]
         with concurrent.futures.ThreadPoolExecutor(max_workers=min(threads, len(lang_groups)), thread_name_prefix="RuleSearch") as executor:
             futures = [
                 executor.submit(cls.get_paginated, endpoint, threads=threads, params=search_params | {"languages": lang_group, "activation": "true"})
@@ -536,7 +536,10 @@ def export(endpoint: Platform, export_settings: ConfigSettings, **kwargs: Any) -
     full = export_settings.get("FULL_EXPORT", False)
     threads = export_settings.get("threads", 16 if endpoint.is_sonarcloud() else 8)
     all_rules = Rule.search(endpoint=endpoint, use_cache=False, threads=threads).items()
-    get_all_rules_details(endpoint=endpoint, threads=threads)
+    if full:
+        # The details (1 API call per rule) only add the quality profiles activations, that are exported with the full export only.
+        # Everything else needed by the export (params, tags, notes, impacts...) is in the api/rules/search payload
+        get_all_rules_details(endpoint=endpoint, threads=threads)
 
     rule_list = {}
     rule_list["instantiated"] = {k: rule.export(full) for k, rule in all_rules if rule.is_instantiated()}
