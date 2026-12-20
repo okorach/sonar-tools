@@ -309,6 +309,16 @@ class Rule(SqObject):
         )
 
     @classmethod
+    def load_page(cls, endpoint: Platform, data: ApiPayload, returned_field: str) -> dict[str, Rule]:
+        """Loads a page of rules search results. When the search response contains the rules activations in quality profiles
+        (api/rules/search with activation or qprofile), they are stored in the rules, which avoids one api/rules/show call per rule"""
+        rule_objects = cls.load_objects(endpoint, data[returned_field])
+        if isinstance(actives := data.get("actives"), dict):
+            for key, rule in rule_objects.items():
+                rule.sq_json["actives"] = actives.get(key, [])
+        return rule_objects
+
+    @classmethod
     def search_quality_profile(
         cls, endpoint: Platform, quality_profile_id: str, language: str, use_cache: bool = True, threads: int = 4
     ) -> dict[str, Rule]:
