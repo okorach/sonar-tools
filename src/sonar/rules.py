@@ -609,14 +609,63 @@ def import_config(endpoint: Platform, config_data: ObjectJsonRepr, key_list: Key
     return True
 
 
+def _collect_qp_actives(endpoint: Platform, qp_key: str, language: str) -> Optional[dict[str, list[ApiPayload]]]:
+    """Collects the rules activations of a quality profile with api/rules/search?qprofile=<key>&activation=true,
+    that returns the activations of all the rules of the profile in the "actives" field of the response (1 call per page of 500 rules)
+
+    :return: The activations of the profile as {<rule_key>: [<activation>]}, or None if the response does not contain the "actives" field
+    """
+    actives: dict[str, list[ApiPayload]] = {}
+    page, nb_pages = 1, 1
+    while page <= nb_pages:
+        api, _, params, _ = endpoint.api.get_details(Rule, Oper.SEARCH, qprofile=qp_key, activation="true", languages=language, ps=500, p=page)
+        data = json.loads(endpoint.get(api, params=params, **({"with_organization": True} if endpoint.is_sonarcloud() else {})).text)
+        if "actives" not in data and data.get("rules"):
+            return None
+        for rule_key, activations in data.get("actives", {}).items():
+            actives.setdefault(rule_key, []).extend(a for a in activations if a.get("qProfile", qp_key) == qp_key)
+        nb_pages = sutil.nbr_pages(data)
+        page += 1
+    return actives
+
+
 def get_all_rules_details(endpoint: Platform, threads: int = 8) -> bool:
-    """Collects all rules details
+    """Collects all rules details (the activations of the rules in quality profiles)
+
+    The activations are collected with 1 search per quality profile (a few calls in total) instead of 1 api/rules/show call per rule.
+    If a search response does not contain the activations, falls back to 1 api/rules/show call per rule.
 
     :param Platform endpoint: The SonarQube Server or Cloud platform
     :param int threads: Number of threads to parallelize the process
     :return: Whether all rules collection succeeded
     """
+    from sonar import qualityprofiles  # pylint: disable=import-outside-toplevel
+
     rule_list = Rule.search(endpoint=endpoint, use_cache=True, threads=threads).values()
+    if all("actives" in r.sq_json for r in rule_list):
+        return True
+    all_actives: dict[str, list[ApiPayload]] = {}
+    try:
+        qps = list(qualityprofiles.QualityProfile.search(endpoint, use_cache=False).values())
+        log.info("Collecting rules activations for %d quality profiles", len(qps))
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(threads, max(len(qps), 1)), thread_name_prefix="QPActives") as executor:
+            futures = [executor.submit(_collect_qp_actives, endpoint, qp.key, qp.language) for qp in qps]
+            for future in futures:
+                qp_actives = future.result(timeout=300)
+                if qp_actives is None:
+                    raise exceptions.UnsupportedOperation("api/rules/search does not return the activations")
+                for rule_key, activations in qp_actives.items():
+                    all_actives.setdefault(rule_key, []).extend(activations)
+        for rule in rule_list:
+            rule.sq_json["actives"] = all_actives.get(rule.key, [])
+        return True
+    except Exception as e:  # pylint: disable=broad-exception-caught
+        log.warning("Could not collect rules activations from quality profiles searches (%s), collecting them rule by rule", e)
+    return _get_rules_details_one_by_one(endpoint, rule_list, threads)
+
+
+def _get_rules_details_one_by_one(endpoint: Platform, rule_list: Any, threads: int) -> bool:
+    """Collects all rules details with 1 api/rules/show call per rule"""
     ok = True
     if endpoint.is_sonarcloud():
         threads = max(threads, 32)
