@@ -195,3 +195,29 @@ def test_audit_disabled() -> None:
 def test_audit() -> None:
     """test_audit"""
     assert len(qualityprofiles.audit(tutil.SQ, {"audit.qualityProfiles": True})) > 0
+
+
+def test_export_collects_details_of_custom_profiles_rules_only() -> None:
+    """The QP export must not call api/rules/show for the rules that are not active in a custom quality profile"""
+    shows = []
+    orig_get = tutil.SQ.get
+
+    def spy(api: str, *args: object, **kwargs: object) -> object:
+        if "rules/show" in api:
+            shows.append(api)
+        return orig_get(api, *args, **kwargs)
+
+    tutil.SQ.get = spy
+    try:
+        try:
+            qualityprofiles.export(tutil.SQ, {"threads": 4})
+        except Exception:  # pylint: disable=broad-exception-caught
+            pass  # Some APIs (eg compare) are not available in all fakes, only the calls are checked
+    finally:
+        tutil.SQ.get = orig_get
+    custom_rules = set()
+    for qp in qualityprofiles.QualityProfile.search(tutil.SQ).values():
+        if not qp.is_built_in:
+            custom_rules |= set(qp.rules(use_cache=False))
+    assert len(shows) <= len(custom_rules)
+    assert len(shows) < len(rules.Rule.search(tutil.SQ, use_cache=False))

@@ -29,6 +29,7 @@ from collections import defaultdict
 from enum import Enum
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, Optional
+from urllib.parse import urlparse
 
 import sonar.logging as log
 import sonar.utilities as sutil
@@ -170,8 +171,18 @@ class ApiManager:
         return self.get_api_entry(object_or_class, operation).get("content_type")
 
     def base_url(self, object_or_class: object, operation: ApiOperation) -> Optional[str]:
-        """Returns the base URL override for the API call, or None to use the Platform's default host"""
-        return self.get_api_entry(object_or_class, operation).get("base_url")
+        """Returns the base URL override for the API call, or None to use the Platform's default host.
+        The "api" value in the API spec designates the v2 API host of the SonarQube Cloud instance in use
+        (api.sonarcloud.io, api.sc-staging.io...), derived from the platform URL"""
+        base_url = self.get_api_entry(object_or_class, operation).get("base_url")
+        if base_url == "api":
+            return self.v2_base_url()
+        return base_url
+
+    def v2_base_url(self) -> str:
+        """Returns the host serving the v2 APIs of the SonarQube Cloud instance (api.sonarcloud.io, api.sc-staging.io, ...)"""
+        parsed = urlparse(self.endpoint.local_url)
+        return f"{parsed.scheme}://api.{parsed.hostname}"
 
     def params(self, object_or_class: object, operation: ApiOperation, **kwargs: Any) -> dict[str, Any]:
         """Returns the parameters for the API call, removes any params not part of the API endpoint"""

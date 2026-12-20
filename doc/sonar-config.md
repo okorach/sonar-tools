@@ -27,6 +27,9 @@ Example:
 
 `sonar-config --convertFrom myConfig.json --convertTo myConfigNew.json`
 
+- `--enterprise <key>`: SonarQube Cloud only, exclusive with `-o`, export only. Exports the enterprise level configuration and the configuration of each organization of the enterprise:
+  `{"platform": {...}, "enterprise": {"<key>": {"portfolios": [...]}}, "organizations": [{"key": "<org>", "globalSettings": {...}, "qualityProfiles": [...], "qualityGates": [...], "projects": [...], "groups": [...], "licenseProfiles": [...]}, ...]}`
+
 ## Required Permissions
 
 `sonar-config` needs `Browse` and `Administer` permission on more or less everything that may be exported or imported

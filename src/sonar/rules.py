@@ -22,7 +22,9 @@
 from __future__ import annotations
 
 import concurrent.futures
+import itertools
 import json
+from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any, Optional
 
 import sonar.logging as log
@@ -160,6 +162,12 @@ CSV_EXPORT_FIELDS = [
 ]
 
 LEGACY_CSV_EXPORT_FIELDS = ["key", "language", "repo", "type", "severity", "name", "ruleType", "tags"]
+
+
+def _batches(items: list[str], size: int) -> list[list[str]]:
+    """Splits a list in consecutive non overlapping batches of a given size"""
+    it = iter(items)
+    return list(iter(lambda: list(itertools.islice(it, size)), []))
 
 
 def _build_description(data: dict) -> Optional[str]:
@@ -341,7 +349,7 @@ class Rule(SqObject):
         log.debug("Searching rules with params %s", search_params)
         if endpoint.is_sonarcloud():
             search_params |= {"with_organization": True}
-        tmp_params = {k: v for k, v in search_params.items() if k not in ("include_external", "activation")}
+        tmp_params = {k: v for k, v in search_params.items() if k not in ("include_external", "activation", "with_organization")}
         if use_cache and len(tmp_params) == 0 and cls.CACHE.is_complete(endpoint):
             log.debug("Searching rules from cache")
             return cls.CACHE.from_platform(endpoint)
@@ -352,8 +360,8 @@ class Rule(SqObject):
                 raise exceptions.ObjectNotFound(key=lang_key, message=f"Language '{lang_key}' does not exist")
         log.info("Getting rules for %d languages", len(lang_list))
         rule_list: dict[str, Rule] = {}
-        # Groups languages by 15 to accelerate searches
-        lang_groups = [lang_list[i : i + 15] for i in range(0, len(lang_list), 10)]
+        # Groups languages by 15 to accelerate searches (groups must not overlap, else rules are fetched several times)
+        lang_groups = _batches(lang_list, 15)
         with concurrent.futures.ThreadPoolExecutor(max_workers=min(threads, len(lang_groups)), thread_name_prefix="RuleSearch") as executor:
             futures = [
                 executor.submit(cls.get_paginated, endpoint, threads=threads, params=search_params | {"languages": lang_group, "activation": "true"})
@@ -536,7 +544,10 @@ def export(endpoint: Platform, export_settings: ConfigSettings, **kwargs: Any) -
     full = export_settings.get("FULL_EXPORT", False)
     threads = export_settings.get("threads", 16 if endpoint.is_sonarcloud() else 8)
     all_rules = Rule.search(endpoint=endpoint, use_cache=False, threads=threads).items()
-    get_all_rules_details(endpoint=endpoint, threads=threads)
+    if full:
+        # The details (1 API call per rule) only add the quality profiles activations, that are exported with the full export only.
+        # Everything else needed by the export (params, tags, notes, impacts...) is in the api/rules/search payload
+        get_all_rules_details(endpoint=endpoint, threads=threads)
 
     rule_list = {}
     rule_list["instantiated"] = {k: rule.export(full) for k, rule in all_rules if rule.is_instantiated()}
@@ -606,14 +617,15 @@ def import_config(endpoint: Platform, config_data: ObjectJsonRepr, key_list: Key
     return True
 
 
-def get_all_rules_details(endpoint: Platform, threads: int = 8) -> bool:
-    """Collects all rules details
+def get_rules_details(endpoint: Platform, rule_list: Iterable[Rule], threads: int = 8) -> bool:
+    """Collects the details (the activations in quality profiles) of a list of rules, with 1 api/rules/show call per rule
 
     :param Platform endpoint: The SonarQube Server or Cloud platform
+    :param rule_list: The rules to collect details of
     :param int threads: Number of threads to parallelize the process
     :return: Whether all rules collection succeeded
     """
-    rule_list = Rule.search(endpoint=endpoint, use_cache=True, threads=threads).values()
+    rule_list = list(rule_list)
     ok = True
     if endpoint.is_sonarcloud():
         threads = max(threads, 32)
@@ -631,6 +643,11 @@ def get_all_rules_details(endpoint: Platform, threads: int = 8) -> bool:
                 log.error(f"{e!s} for {future!s}.")
                 ok = False
     return ok
+
+
+def get_all_rules_details(endpoint: Platform, threads: int = 8) -> bool:
+    """Collects the details of all rules (1 api/rules/show call per rule, use only if really needed)"""
+    return get_rules_details(endpoint, Rule.search(endpoint=endpoint, use_cache=True, threads=threads).values(), threads)
 
 
 def convert_rule_list_for_yaml(rule_list: ObjectJsonRepr) -> list[ObjectJsonRepr]:

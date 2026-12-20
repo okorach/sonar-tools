@@ -22,6 +22,7 @@
 
 import json
 import pathlib
+import tempfile
 from queue import Queue
 from threading import Thread
 from typing import Any, Optional, TextIO
@@ -35,6 +36,7 @@ import sonar.utilities as sutil
 from cli import options
 from sonar import (
     applications,
+    enterprises,
     errcodes,
     exceptions,
     groups,
@@ -48,7 +50,7 @@ from sonar import (
     users,
     version,
 )
-from sonar.util import component_helper, misc, types
+from sonar.util import cache_helper, component_helper, misc, types
 from sonar.util import constants as c
 from sonar.util import platform_helper as pfhelp
 from sonar.util import portfolio_helper as foliohelp
@@ -101,6 +103,13 @@ def __parse_args(desc: str) -> object:
     parser = options.add_thread_arg(parser, "project export")
     parser = options.set_what(parser, what_list=WHAT_EVERYTHING, operation="export or import")
     parser = options.add_import_export_arg(parser, "configuration")
+    parser.add_argument(
+        f"--{options.ENTERPRISE}",
+        required=False,
+        default=None,
+        help="SonarQube Cloud enterprise key (alternative to -o): exports the enterprise level configuration "
+        "and the configuration of each organization part of the enterprise",
+    )
     parser.add_argument(
         f"--{FULL_EXPORT}",
         required=False,
@@ -200,6 +209,7 @@ def write_objects(queue: Queue[types.ObjectJsonRepr], fd: TextIO, object_type: s
     else:
         start, stop = ("{", "}")
     print(f'"{object_type}": ' + start, file=fd)
+    nothing_written = True
     while not done:
         obj_json = queue.get()
         if not (done := obj_json is sutil.WRITE_END):
@@ -215,7 +225,10 @@ def write_objects(queue: Queue[types.ObjectJsonRepr], fd: TextIO, object_type: s
                 log.debug("Writing %s", object_type)
                 print(f"{prefix}{misc.json_dump(obj_json)[2:-1]}", end="", file=fd)
             prefix = ",\n"
+            nothing_written = False
         queue.task_done()
+    if nothing_written and not stop:
+        print("{}", file=fd, end="")  # Keep the JSON valid when a section has nothing to export
     print("\n" + stop, file=fd, end="")
     log.info("Writing %s complete", object_type)
 
@@ -272,6 +285,38 @@ def export_config(endpoint: platform.Platform, what: list[str], **kwargs) -> Non
     else:
         log.info("Output is stdout, skipping normalization")
     log.info("Exporting %s data from %s completed", mode.lower(), kwargs[options.URL])
+
+
+def export_enterprise_config(endpoint: platform.Platform, what: list[str], **kwargs) -> None:
+    """Exports the configuration of a SonarQube Cloud enterprise: enterprise level objects and the configuration of each of its organizations"""
+    ent_key = kwargs[options.ENTERPRISE]
+    ent = enterprises.Enterprise.get_object(endpoint, ent_key)
+    org_what = [w for w in what if w != options.WHAT_PORTFOLIOS]
+    result: dict[str, Any] = {c.CONFIG_KEY_PLATFORM: endpoint.basics() | {"enterprise": ent_key}, "enterprise": {ent_key: {}}, "organizations": []}
+    if options.WHAT_PORTFOLIOS in what:
+        result["enterprise"][ent_key] = ent.export()
+    for org_key in ent.organization_keys():
+        log.info("Exporting configuration of organization '%s' of %s", org_key, ent)
+        # Objects are cached by platform URL, the caches must not be shared between organizations (eg quality profiles with the same name)
+        cache_helper.clear_cache()
+        org_kwargs = {k: v for k, v in kwargs.items() if k != options.ENTERPRISE} | {"org": org_key}
+        org_endpoint = platform.Platform(**org_kwargs)
+        org_endpoint.verify_connection()
+        org_endpoint.set_user_agent(f"{TOOL_NAME} {version.PACKAGE_VERSION}")
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            tmp_file = str(pathlib.Path(tmp_dir) / f"{org_key}.json")
+            export_config(org_endpoint, org_what.copy(), **(org_kwargs | {options.REPORT_FILE: tmp_file, options.FORMAT: "json"}))
+            with open(tmp_file, encoding="utf-8") as fd:
+                org_json = json.load(fd)
+        org_json.pop(c.CONFIG_KEY_PLATFORM, None)
+        result["organizations"].append({"key": org_key} | {k: v for k, v in org_json.items() if v not in ({}, [], None)})
+    result = __normalize_json(result, remove_empty=False, remove_none=True)
+    with misc.open_file(kwargs[options.REPORT_FILE], mode="w") as fd:
+        if kwargs[options.FORMAT] == "yaml":
+            print(yaml.dump(result, sort_keys=False), file=fd)
+        else:
+            print(misc.json_dump(result), file=fd)
+    log.info("Exporting enterprise %s configuration from %s completed", ent_key, kwargs[options.URL])
 
 
 def __prep_json_for_write(json_data: types.ObjectJsonRepr, export_settings: types.ConfigSettings) -> types.ObjectJsonRepr:
@@ -410,7 +455,11 @@ def main() -> None:
         if options.WHAT_PROFILES in what and options.WHAT_RULES not in what:
             what.append(options.WHAT_RULES)
         kwargs[options.FORMAT] = misc.deduct_format(kwargs[options.FORMAT], kwargs[options.REPORT_FILE], allowed_formats=("json", "yaml"))
-        if kwargs[options.EXPORT]:
+        if kwargs.get(options.ENTERPRISE) and not kwargs[options.EXPORT]:
+            raise exceptions.SonarException(f"--{options.ENTERPRISE} is only supported with --{options.EXPORT}", errcodes.ARGS_ERROR)
+        if kwargs[options.EXPORT] and kwargs.get(options.ENTERPRISE):
+            export_enterprise_config(endpoint, what, **kwargs)
+        elif kwargs[options.EXPORT]:
             export_config(endpoint, what, **kwargs)
         elif kwargs[options.IMPORT]:
             if kwargs["file"] is None:
