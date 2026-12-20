@@ -140,3 +140,16 @@ def test_write_empty_sections_is_valid_json() -> None:
         config.write_objects(q, fd, section, {})
     fd.write("}")
     assert json.loads(fd.getvalue()) == {"groups": {}, "qualityGates": {}, "licenseProfiles": {}}
+
+
+def test_cache_clear_resets_complete_flag() -> None:
+    """After clearing caches (eg between 2 organizations), a cache must not be considered complete anymore"""
+    from sonar.util import cache as cache_mod  # pylint: disable=import-outside-toplevel
+
+    ep = MagicMock()
+    ep.local_url = "https://sonarcloud.io"
+    c = cache_mod.Cache()
+    c.set_complete(ep, True)
+    assert c.is_complete(ep)
+    c.clear()
+    assert not c.is_complete(ep)

@@ -22,6 +22,7 @@
 from __future__ import annotations
 
 import concurrent.futures
+import itertools
 import json
 from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any, Optional
@@ -161,6 +162,12 @@ CSV_EXPORT_FIELDS = [
 ]
 
 LEGACY_CSV_EXPORT_FIELDS = ["key", "language", "repo", "type", "severity", "name", "ruleType", "tags"]
+
+
+def _batches(items: list[str], size: int) -> list[list[str]]:
+    """Splits a list in consecutive non overlapping batches of a given size"""
+    it = iter(items)
+    return list(iter(lambda: list(itertools.islice(it, size)), []))
 
 
 def _build_description(data: dict) -> Optional[str]:
@@ -354,7 +361,7 @@ class Rule(SqObject):
         log.info("Getting rules for %d languages", len(lang_list))
         rule_list: dict[str, Rule] = {}
         # Groups languages by 15 to accelerate searches (groups must not overlap, else rules are fetched several times)
-        lang_groups = [lang_list[i : i + 15] for i in range(0, len(lang_list), 15)]
+        lang_groups = _batches(lang_list, 15)
         with concurrent.futures.ThreadPoolExecutor(max_workers=min(threads, len(lang_groups)), thread_name_prefix="RuleSearch") as executor:
             futures = [
                 executor.submit(cls.get_paginated, endpoint, threads=threads, params=search_params | {"languages": lang_group, "activation": "true"})

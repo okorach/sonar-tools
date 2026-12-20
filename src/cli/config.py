@@ -50,7 +50,7 @@ from sonar import (
     users,
     version,
 )
-from sonar.util import component_helper, misc, types
+from sonar.util import cache_helper, component_helper, misc, types
 from sonar.util import constants as c
 from sonar.util import platform_helper as pfhelp
 from sonar.util import portfolio_helper as foliohelp
@@ -297,6 +297,8 @@ def export_enterprise_config(endpoint: platform.Platform, what: list[str], **kwa
         result["enterprise"][ent_key] = ent.export()
     for org_key in ent.organization_keys():
         log.info("Exporting configuration of organization '%s' of %s", org_key, ent)
+        # Objects are cached by platform URL, the caches must not be shared between organizations (eg quality profiles with the same name)
+        cache_helper.clear_cache()
         org_kwargs = {k: v for k, v in kwargs.items() if k != options.ENTERPRISE} | {"org": org_key}
         org_endpoint = platform.Platform(**org_kwargs)
         org_endpoint.verify_connection()

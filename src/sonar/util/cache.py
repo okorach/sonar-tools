@@ -106,9 +106,11 @@ class Cache(object):
                     if o.endpoint is endpoint:
                         self.objects.pop(o_hash)
                 self.objects_by_platform.pop(endpoint.local_url, None)
+                self.complete.pop(endpoint.local_url, None)
             else:
                 self.objects = {}
                 self.objects_by_platform = {}
+                self.complete = {}
 
     def from_platform(self, endpoint: Platform) -> dict[str, SqObject]:
         """Returns the objects from the cache for a given platform"""
