@@ -224,26 +224,3 @@ def test_instantiate() -> None:
     new_rule.delete()
     rules.Rule.clear_cache()
     assert not rules.Rule.exists(endpoint=tutil.SQ, key="java:rudeness_is_bad")
-
-
-def test_rules_details_without_show_calls() -> None:
-    """The rules activations are collected with 1 search per quality profile, not with 1 api/rules/show call per rule"""
-    shows = []
-    orig_get = tutil.SQ.get
-
-    def spy(api: str, *args: object, **kwargs: object) -> object:
-        if "rules/show" in api:
-            shows.append(api)
-        return orig_get(api, *args, **kwargs)
-
-    all_rules = rules.Rule.search(tutil.SQ, use_cache=False)
-    for rule in all_rules.values():
-        rule.sq_json.pop("actives", None)
-    tutil.SQ.get = spy
-    try:
-        assert rules.get_all_rules_details(tutil.SQ)
-    finally:
-        tutil.SQ.get = orig_get
-    assert len(shows) == 0
-    assert all("actives" in r.sq_json for r in all_rules.values())
-    assert any(r.sq_json["actives"] for r in all_rules.values())

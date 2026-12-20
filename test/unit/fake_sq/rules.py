@@ -250,6 +250,31 @@ def qp_deactivate_rule(fake: FakeSonarQube, req: Request) -> None:
     qp["rules"].pop(require(req, "rule"), None)
 
 
+@route("GET", "/api/qualityprofiles/compare")
+def qp_compare(fake: FakeSonarQube, req: Request) -> dict[str, Any]:
+    """Compares the rules of 2 quality profiles"""
+    left, right = (fake.store.quality_profiles.get(require(req, k)) for k in ("leftKey", "rightKey"))
+    if left is None or right is None:
+        raise ApiError(404, "Quality profile not found")
+
+    def _rules(keys: set[str]) -> list[dict[str, Any]]:
+        return [
+            {"key": k, "name": fake.store.rules[k]["name"], "severity": fake.store.rules[k]["severity"]}
+            for k in sorted(keys)
+            if k in fake.store.rules
+        ]
+
+    lkeys, rkeys = set(left["rules"]), set(right["rules"])
+    return {
+        "left": {"name": left["name"]},
+        "right": {"name": right["name"]},
+        "inLeft": _rules(lkeys - rkeys),
+        "inRight": _rules(rkeys - lkeys),
+        "same": _rules(lkeys & rkeys),
+        "modified": [],
+    }
+
+
 @route("GET", "/api/qualityprofiles/search_users")
 def qp_search_users(fake: FakeSonarQube, req: Request) -> dict[str, Any]:
     """Users allowed to edit a quality profile (none)"""

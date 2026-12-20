@@ -432,7 +432,7 @@ class QualityProfile(SqObject):
         if not self.is_built_in:
             json_data.pop("isBuiltIn", None)
             json_data["rules"] = []
-            for rule in self.rules().values():
+            for rule in self.rules(use_cache=True).values():
                 data = {
                     k: v
                     for k, v in rule.export(full).items()
@@ -808,9 +808,14 @@ def export(endpoint: Platform, export_settings: ConfigSettings, **kwargs: Any) -
     """
     log.info("Exporting quality profiles")
     threads = export_settings.get("threads", 16 if endpoint.is_sonarcloud() else 8)
-    rules.get_all_rules_details(endpoint=endpoint, threads=threads)
+    all_qps = QualityProfile.search(endpoint, use_cache=False)
+    # Only the rules of the custom (non built-in) quality profiles are exported, only their details (activations) are needed
+    rules_to_detail: dict[str, rules.Rule] = {}
+    for qp in [q for q in all_qps.values() if not q.is_built_in]:
+        rules_to_detail |= qp.rules(use_cache=False)  # Searches the rules of the profile, that are then kept for the export
+    rules.get_rules_details(endpoint, rules_to_detail.values(), threads=threads)
     qp_list = {}
-    for qp in QualityProfile.search(endpoint, use_cache=False).values():
+    for qp in all_qps.values():
         log.debug("Exporting %s", str(qp))
         json_data = qp.to_json(export_settings=export_settings)
         lang = json_data.pop("language")
