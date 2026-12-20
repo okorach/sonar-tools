@@ -29,6 +29,7 @@ import pytest
 from cli import config
 import cli.options as opt
 from sonar import enterprises, exceptions
+from sonar.api.manager import ApiManager
 
 
 def _resp(data: object) -> SimpleNamespace:
@@ -38,7 +39,7 @@ def _resp(data: object) -> SimpleNamespace:
 def _endpoint(answers: dict[str, object]) -> MagicMock:
     ep = MagicMock()
     ep.is_sonarcloud.return_value = True
-    ep.local_url = "https://sonarcloud.io"
+    ep.api.v2_base_url.return_value = "https://api.sonarcloud.io"
     ep.get.side_effect = lambda api, **_: _resp(answers[api])
     return ep
 
@@ -117,6 +118,7 @@ def test_enterprise_option_errors() -> None:
     ],
 )
 def test_api_base_url(url: str, expected: str) -> None:
+    """The v2 API host is derived from the platform URL, for enterprises and for the organization endpoints"""
     ep = MagicMock()
     ep.local_url = url
-    assert enterprises.api_base_url(ep) == expected
+    assert ApiManager(ep).v2_base_url() == expected

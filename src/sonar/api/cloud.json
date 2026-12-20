@@ -1256,7 +1256,7 @@
         "GET": {
             "method": "GET",
             "api": "/organizations/organizations",
-            "base_url": "https://api.sonarcloud.io",
+            "base_url": "api",
             "params": [
                 "organizationKey"
             ]
@@ -1264,7 +1264,7 @@
         "UPDATE": {
             "method": "PATCH",
             "api": "/organizations/organizations/{organizationId}",
-            "base_url": "https://api.sonarcloud.io",
+            "base_url": "api",
             "content_type": "application/json",
             "params": [
                 "defaultLeakPeriod",

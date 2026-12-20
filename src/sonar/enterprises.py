@@ -23,7 +23,6 @@
 from __future__ import annotations
 
 import json
-from urllib.parse import urlparse
 from typing import TYPE_CHECKING, Any
 
 import sonar.logging as log
@@ -41,12 +40,6 @@ _NOT_SUPPORTED = "Enterprises only exist in SonarQube Cloud"
 _PORTFOLIO_EXPORTED_FIELDS = ("name", "description", "visibility", "selection", "projects", "tags", "regexp")
 
 
-def api_base_url(endpoint: Platform) -> str:
-    """Returns the host serving the v2 APIs of the SonarQube Cloud instance (api.sonarcloud.io, api.sc-staging.io, ...)"""
-    parsed = urlparse(endpoint.local_url)
-    return f"{parsed.scheme}://api.{parsed.hostname}"
-
-
 class Enterprise:
     """Abstraction of the SonarQube Cloud enterprise concept"""
 
@@ -61,7 +54,7 @@ class Enterprise:
 
     @staticmethod
     def __get(endpoint: Platform, api: str, **params: Any) -> Any:
-        return json.loads(endpoint.get(api, params=params, base_url=api_base_url(endpoint)).text)
+        return json.loads(endpoint.get(api, params=params, base_url=endpoint.api.v2_base_url()).text)
 
     @classmethod
     def get_object(cls, endpoint: Platform, key: str) -> Enterprise:
