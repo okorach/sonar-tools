@@ -184,23 +184,18 @@ class SqObject(object):
             log.fatal(msg := f"Index on {cname} is corrupted, please reindex before using API")
             raise exceptions.SonarException(msg, errcodes.SONAR_INTERNAL_ERROR)
 
-        objects_list |= cls.load_page(endpoint, data, returned_field)
+        objects_list |= cls.load_objects(endpoint, data[returned_field])
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=threads, thread_name_prefix=f"{cname}Search") as executor:
             futures = [executor.submit(_get, endpoint, api, {**new_params, page_field: page}) for page in range(2, nb_pages + 1)]
             for future in concurrent.futures.as_completed(futures):
                 try:
                     data = future.result(timeout=60)
-                    objects_list |= cls.load_page(endpoint, data, returned_field)
+                    objects_list |= cls.load_objects(endpoint, data[returned_field])
                 except Exception as e:
                     log.error(f"Error {e} while searching {cname}.")
         log.info("Search returned %d %s(s)", len(objects_list), cname)
         return objects_list
-
-    @classmethod
-    def load_page(cls, endpoint: Platform, data: ApiPayload, returned_field: str) -> dict[str, SqObject]:
-        """Loads the objects of a page of search results. Can be overloaded to also use other fields of the search response"""
-        return cls.load_objects(endpoint, data[returned_field])
 
     def reload(self, data: ApiPayload) -> SqObject:
         """Loads a SonarQube API JSON payload in a SonarObject"""
