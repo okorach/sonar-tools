@@ -122,3 +122,21 @@ def test_api_base_url(url: str, expected: str) -> None:
     ep = MagicMock()
     ep.local_url = url
     assert ApiManager(ep).v2_base_url() == expected
+
+
+def test_write_empty_sections_is_valid_json() -> None:
+    """A section with nothing to export (eg no groups on that organization) must not break the JSON file"""
+    import io  # pylint: disable=import-outside-toplevel
+    from queue import Queue  # pylint: disable=import-outside-toplevel
+    from sonar.utilities import WRITE_END  # pylint: disable=import-outside-toplevel
+
+    fd = io.StringIO()
+    fd.write("{")
+    for i, section in enumerate(("groups", "qualityGates", "licenseProfiles")):
+        q: Queue = Queue()
+        q.put(WRITE_END)
+        if i:
+            fd.write(",")
+        config.write_objects(q, fd, section, {})
+    fd.write("}")
+    assert json.loads(fd.getvalue()) == {"groups": {}, "qualityGates": {}, "licenseProfiles": {}}

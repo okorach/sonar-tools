@@ -209,6 +209,7 @@ def write_objects(queue: Queue[types.ObjectJsonRepr], fd: TextIO, object_type: s
     else:
         start, stop = ("{", "}")
     print(f'"{object_type}": ' + start, file=fd)
+    nothing_written = True
     while not done:
         obj_json = queue.get()
         if not (done := obj_json is sutil.WRITE_END):
@@ -224,7 +225,10 @@ def write_objects(queue: Queue[types.ObjectJsonRepr], fd: TextIO, object_type: s
                 log.debug("Writing %s", object_type)
                 print(f"{prefix}{misc.json_dump(obj_json)[2:-1]}", end="", file=fd)
             prefix = ",\n"
+            nothing_written = False
         queue.task_done()
+    if nothing_written and not stop:
+        print("{}", file=fd, end="")  # Keep the JSON valid when a section has nothing to export
     print("\n" + stop, file=fd, end="")
     log.info("Writing %s complete", object_type)
 
@@ -303,7 +307,7 @@ def export_enterprise_config(endpoint: platform.Platform, what: list[str], **kwa
             with open(tmp_file, encoding="utf-8") as fd:
                 org_json = json.load(fd)
         org_json.pop(c.CONFIG_KEY_PLATFORM, None)
-        result["organizations"].append({"key": org_key} | org_json)
+        result["organizations"].append({"key": org_key} | {k: v for k, v in org_json.items() if v not in ({}, [], None)})
     result = __normalize_json(result, remove_empty=False, remove_none=True)
     with misc.open_file(kwargs[options.REPORT_FILE], mode="w") as fd:
         if kwargs[options.FORMAT] == "yaml":
