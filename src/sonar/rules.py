@@ -621,6 +621,9 @@ def _collect_qp_actives(endpoint: Platform, qp_key: str, language: str) -> Optio
         api, _, params, _ = endpoint.api.get_details(Rule, Oper.SEARCH, qprofile=qp_key, activation="true", languages=language, ps=500, p=page)
         data = json.loads(endpoint.get(api, params=params, **({"with_organization": True} if endpoint.is_sonarcloud() else {})).text)
         if "actives" not in data and data.get("rules"):
+            log.warning(
+                "api/rules/search?qprofile=%s&activation=true returned no 'actives' field, response fields are %s", qp_key, sorted(data.keys())
+            )
             return None
         for rule_key, activations in data.get("actives", {}).items():
             actives.setdefault(rule_key, []).extend(a for a in activations if a.get("qProfile", qp_key) == qp_key)
